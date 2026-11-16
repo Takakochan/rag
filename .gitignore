@@ -1,0 +1,32 @@
+# Byte-compiled files
+__pycache__/
+*.py[cod]
+
+# Virtual environment
+.venv/
+
+# Tool caches
+.ruff_cache/
+.mypy_cache/
+.pytest_cache/
+
+# Build artifacts
+build/
+dist/
+*.egg-info/
+
+# Environment variables
+.env
+
+# Editor / OS
+.vscode/
+.DS_Store
+
+# Files
+data/
+datasets_public/
+
+ragagainstmachine.pdf
+!README.md
+*.md
+
