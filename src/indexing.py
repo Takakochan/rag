@@ -1,5 +1,3 @@
-from pathlib import Path
-from typing import List
 from enum import Enum
 from pydantic import BaseModel
 
@@ -19,6 +17,7 @@ class Chunk(BaseModel):
     last_char_index: int
     kind = ChunkKind
     title: str = ""
+<<<<<<< HEAD
 
 
 
@@ -43,3 +42,5 @@ def reading(files: list[str])-> None:
 
 
 
+=======
+>>>>>>> 235da88 (chunker, config,)

@@ -1,5 +1,10 @@
 from pydantic import BaseModel, Field
 from typing import List
+<<<<<<< HEAD
+=======
+from enum import Enum
+import uuid
+>>>>>>> 235da88 (chunker, config,)
 
 
 class MinimalSource(BaseModel):
@@ -32,19 +37,40 @@ class MinimalAnswer(MinimalSearchResults):
 
 
 class StudentSearchResults(BaseModel):
-	search_results: List[MinimalSearchResults]
-	k: int
+    search_results: List[MinimalSearchResults]
+    k: int
 
 
 class StudentSearchResultsAndAnswer(BaseModel):
-	search_results: List[MinimalAnswer]
-	k: int
+    search_results: List[MinimalAnswer]
+    k: int
 
 
 """
- Your data models must use pydantic for validation and type safety: the structures
-you exchange between stages, such as those in the Data Models section. Service or
-orchestration classes (indexer, retriever, pipeline, etc.) do not have to be pydantic."""
+ Your data models must use pydantic for
+ validation and type safety: the structures
+you exchange between stages, such as those
+in the Data Models section. Service or
+orchestration classes (indexer, retriever,
+pipeline, etc.) do not have to be pydantic."""
 
 
+<<<<<<< HEAD
 
+=======
+class ChunkKind(str, Enum):
+    CODE = "code"
+    DOCS = "docs"
+
+    @classmethod
+    def from_path(cls, path: str) -> "ChunkKind":
+        return cls.CODE if path.endswith("py") else cls.DOCS
+
+
+class Chunk(BaseModel):
+    file_path: str
+    first_char_index: int
+    last_char_index: int
+    kind: ChunkKind
+    title: str = ""
+>>>>>>> 235da88 (chunker, config,)
