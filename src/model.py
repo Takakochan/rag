@@ -1,10 +1,7 @@
 from pydantic import BaseModel, Field
 from typing import List
-<<<<<<< HEAD
-=======
 from enum import Enum
 import uuid
->>>>>>> 235da88 (chunker, config,)
 
 
 class MinimalSource(BaseModel):
@@ -55,9 +52,6 @@ orchestration classes (indexer, retriever,
 pipeline, etc.) do not have to be pydantic."""
 
 
-<<<<<<< HEAD
-
-=======
 class ChunkKind(str, Enum):
     CODE = "code"
     DOCS = "docs"
@@ -73,4 +67,3 @@ class Chunk(BaseModel):
     last_char_index: int
     kind: ChunkKind
     title: str = ""
->>>>>>> 235da88 (chunker, config,)

@@ -2,7 +2,6 @@ from pathlib import Path
 from src.config import INCLUDE_PATTERNS, RAW_ROOT, EXCLUDE_DIRS
 
 
-
 # find files
 def collect_files(
         root: Path = RAW_ROOT,
