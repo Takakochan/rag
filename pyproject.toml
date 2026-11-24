@@ -9,4 +9,13 @@ dependencies = [
     "semantic-text-splitter>=0.33.6",
     "tantivy>=0.27.0",
     "tree-sitter-python>=0.25.0",
+<<<<<<< HEAD
+=======
+]
+
+[dependency-groups]
+dev = [
+    "flake8>=7.5.0",
+    "mypy>=2.4.1",
+>>>>>>> 235da88 (chunker, config,)
 ]
