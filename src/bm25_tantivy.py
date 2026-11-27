@@ -35,11 +35,11 @@ def build_index(
 
 def search(query: str, k: int, index_dir: str) -> list[tuple[str, int, int]]:
     """Return the top-k (file_path, start, end) for the query."""
-    if not tantivy.Index.exists(index_dir):
-        print(f"Index not found at {index_dir}. Run 'index' first.")
-        return []
     words = re.findall(r"\w+", query)
     if not words or k <= 0:
+        return []
+    if not tantivy.Index.exists(index_dir):
+        print(f"Index not found at {index_dir}. Run 'index' first.")
         return []
     index = tantivy.Index.open(index_dir)
     searcher = index.searcher()

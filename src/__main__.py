@@ -1,0 +1,71 @@
+import sys
+
+import fire
+from pydantic import ValidationError
+
+from src import pipeline
+from src.bm25_tantivy import search as bm25_search
+from src.config import DEFAULT_MAX_CHUNK_SIZE
+
+INDEX_DIR = "data/processed/tantivy"
+
+
+class RAG:
+    """RAG over the vLLM repository."""
+
+    def index(self, max_chunk_size: int = DEFAULT_MAX_CHUNK_SIZE) -> None:
+        """Chunk data/raw/ and build the index under data/processed/."""
+        if not 0 < int(max_chunk_size) <= DEFAULT_MAX_CHUNK_SIZE:
+            raise ValueError("max_chunk_size must be between 1 and "
+                             f"{DEFAULT_MAX_CHUNK_SIZE}")
+        pipeline.index(int(max_chunk_size), INDEX_DIR)
+
+    def search(self, query: str, k: int = 10) -> None:
+        """Print the top-k sources for one query."""
+        _check_k(k)
+        results = bm25_search(str(query), int(k), INDEX_DIR)
+        if not results:
+            print("No results.")
+        for path, start, end in results:
+            print(f"{path} [{start}:{end}]")
+
+    def search_dataset(self, dataset_path: str, k: int = 10,
+                       save_directory: str = "data/output/search_results"
+                       ) -> None:
+        """Search every question of a dataset and save the results as JSON."""
+        _check_k(k)
+        pipeline.search_dataset(str(dataset_path), int(k),
+                                str(save_directory), INDEX_DIR)
+
+    def answer(self, query: str, k: int = 10) -> None:
+        """Answer one query (not implemented yet)."""
+        print("answer: not implemented yet")
+
+    def answer_dataset(self, student_search_results_path: str,
+                       save_directory: str) -> None:
+        """Answer a whole dataset (not implemented yet)."""
+        print("answer_dataset: not implemented yet")
+
+    def evaluate(self, student_search_results_path: str,
+                 dataset_path: str) -> None:
+        """Report recall@k (not implemented yet)."""
+        print("evaluate: not implemented yet")
+
+
+def _check_k(k: int) -> None:
+    if isinstance(k, bool) or not isinstance(k, int) or k < 0:
+        raise ValueError("k must be a non-negative integer")
+
+
+def main() -> None:
+    try:
+        fire.Fire(RAG)
+    except (FileNotFoundError, ValueError, ValidationError, OSError) as e:
+        print(f"Error: {e}", file=sys.stderr)
+        sys.exit(1)
+    except KeyboardInterrupt:
+        sys.exit(130)
+
+
+if __name__ == "__main__":
+    main()
