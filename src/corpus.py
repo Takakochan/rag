@@ -1,17 +1,17 @@
 from pathlib import Path
-from src.config import INCLUDE_PATTERNS, RAW_ROOT, EXCLUDE_DIRS
+from src.config import DEFAULT_INCLUDE, RAW_ROOT, EXCLUDE_DIRS
 
 
 # find files
 def collect_files(
         root: Path = RAW_ROOT,
-        patterns: tuple[str, ...] = INCLUDE_PATTERNS,
+        patterns: tuple[str, ...] = DEFAULT_INCLUDE,
         ) -> list[str]:
     """_summary_
     collect file paths, dumped into tule, so, no dupplicate
     Args:
         root (Path, optional): _description_. Defaults to RAW_ROOT.
-        patterns (tuple[str, ...], optional): _description_. Defaults to INCLUDE_PATTERNS.
+        patterns (tuple[str, ...], optional): _description_. Defaults to DEFAULT_INCLUDE.
 
     Returns:
         list[str]: _description_
