@@ -17,5 +17,13 @@ dependencies = [
 dev = [
     "flake8>=7.5.0",
     "mypy>=2.4.1",
+<<<<<<< HEAD
 >>>>>>> 235da88 (chunker, config,)
+=======
+    "pytest>=9.2.0",
+>>>>>>> fff8f64 (chunker finished tested)
 ]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]

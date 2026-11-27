@@ -26,7 +26,7 @@ debug:
 	uv run python -m pdb $(MAIN_PROGRAM)
 
 test:
-	uvx pytest
+	uv run pytest
 
 clean:
 	uvx ruff clean

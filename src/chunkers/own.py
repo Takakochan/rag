@@ -1,8 +1,10 @@
+from src.textutils import line_starts, split_by_line
+from src.config import MIN_SECTION_SIZE
+from src.model import Chunk, ChunkKind
+
+import ast
 import re
 from markdown_it import MarkdownIt
-from src.chunker import line_starts, split_by_lines
-from src.config import MIN_SECTION_SIZE
-from src.models import Chunk, ChunkKind
 
 _MD = MarkdownIt("commonmark")
 _FRONT_MATTER = re.compile(
@@ -68,10 +70,10 @@ def _to_chunks(
     """Split oversized sections and build Chunk objects, skipping blanks."""
     chunks: list[Chunk] = []
     for start, end, title in sections:
-        for s, e in split_by_lines(text, start, end, max_chunk_size):
+        for s, e in split_by_line(text, start, end, max_chunk_size):
             if text[s:e].strip():
                 chunks.append(Chunk(
-                    file_path=file_path, start=s, end=e,
+                    file_path=file_path, first_char_index=s, last_char_index=e,
                     kind=ChunkKind.DOCS, title=title,
                 ))
     return chunks
@@ -114,4 +116,26 @@ def chunk_python(
     max_chunk_size: int,
     min_section_size: int = MIN_SECTION_SIZE,
 ) -> list[Chunk]:
-    return split_by_lines(text, max_chunk_size, MIN_SECTION_SIZE)
+    try:
+        tree = ast.parse(text)
+    except (ValueError, SyntaxError):
+        return _to_chunks(file_path, text,
+                          [(0, len(text), "")],
+                          max_chunk_size)
+
+    starts = line_starts(text)
+    sections: list[Section] = []
+    prev = 0
+    for node in tree.body:
+        if not isinstance(node,
+                          (ast.FunctionDef,
+                           ast.AsyncFunctionDef,
+                           ast.ClassDef)):
+            continue
+        s = starts[node.lineno - 1]
+        sections.append((prev, s, ""))
+        e = starts[node.end_lineno or node.lineno]
+        sections.append((s, e, getattr(node, "name", "")))
+        prev = e
+    sections.append((prev, len(text), ""))
+    return _to_chunks(file_path, text, sections, max_chunk_size)
