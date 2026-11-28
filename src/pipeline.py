@@ -1,4 +1,3 @@
-import json
 from pathlib import Path
 from tqdm import tqdm
 import time
@@ -39,3 +38,6 @@ def search_dataset(dataset_path: str, k: int, save_directory: str,
     out.write_text(StudentSearchResults(search_results=results, k=k)
                    .model_dump_json(indent=2))
     print(f"Saved {len(results)} results to {out}")
+
+
+def answer_dataset()

@@ -2,8 +2,6 @@ from typing import Final
 from pathlib import Path
 
 RAW_ROOT: Final[Path] = Path("data/raw/vllm-0.10.1")
-
-RAW_ROT: Final[Path] = Path("data/raw/vllm-0.10.1")
 DEFAULT_RAW_DIR: Final[str] = "data/raw"
 DEFAULT_INDEX_DIR: Final[str] = "data/processed"
 DEFAULT_MAX_CHUNK_SIZE: Final[int] = 2000
