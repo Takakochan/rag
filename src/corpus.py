@@ -8,7 +8,7 @@ def collect_files(
         patterns: tuple[str, ...] = DEFAULT_INCLUDE,
         ) -> list[str]:
     """_summary_
-    collect file paths, dumped into tule, so, no dupplicate
+    collect file paths, dumped into tuple, so, no dupplicate
     Args:
         root (Path, optional): _description_. Defaults to RAW_ROOT.
         patterns (tuple[str, ...], optional): _description_. Defaults to DEFAULT_INCLUDE.

@@ -6,6 +6,7 @@ from pydantic import ValidationError
 from src import pipeline
 from src.bm25_tantivy import search as bm25_search
 from src.config import DEFAULT_MAX_CHUNK_SIZE
+from src.generator import generate_answer
 
 INDEX_DIR = "data/processed/tantivy"
 
@@ -43,8 +44,7 @@ class RAG:
 
     def answer_dataset(self, student_search_results_path: str,
                        save_directory: str) -> None:
-        """Answer a whole dataset (not implemented yet)."""
-        print("answer_dataset: not implemented yet")
+        pipeline.answer_dataset(student_search_results_path, save_directory)
 
     def evaluate(self, student_search_results_path: str,
                  dataset_path: str) -> None:
