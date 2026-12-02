@@ -1,5 +1,6 @@
 from functools import lru_cache
 from typing import Any
+import torch
 
 from src.model import MinimalSource
 from src.config import MODEL_NAME
@@ -21,13 +22,14 @@ SYSTEM_PROMPT = (
     "that are not written in the context. "
     "If the context does not answer the question, say \"I don't know.\" "
     "Keep the answer short."
+    "When the answer is a command or code, copy it exactly as written in the context, without shortening it."
 )
 
 
-# @lru_cache
+@lru_cache
 def _load_model() -> tuple[PreTrainedTokenizerBase, PreTrainedModel]:
     tokenizer = AutoTokenizer.from_pretrained(MODEL_NAME)
-    model = AutoModelForCausalLM.from_pretrained(MODEL_NAME, torch_dtype="auto")
+    model = AutoModelForCausalLM.from_pretrained(MODEL_NAME, torch_dtype=torch.float32)
     return tokenizer, model
 
 
@@ -86,11 +88,9 @@ def generate_answer(question: str, sources: list[MinimalSource],
         messages,
         tokenize=False,
         add_generation_prompt=True,
-        enable_thinking=True
+        enable_thinking=False
     )
     model_inputs = tokenizer([text], return_tensors="pt").to(model.device)
-    generated_ids = model.generate(**model_inputs, max_new_tokens=260, do_sample=False)
+    generated_ids = model.generate(**model_inputs, max_new_tokens=260)
     output_ids = generated_ids[0][len(model_inputs.input_ids[0]):].tolist()
     return str(tokenizer.decode(output_ids, skip_special_tokens=True).strip("\n"))
-
-

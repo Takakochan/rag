@@ -30,9 +30,10 @@ class RAG:
         for path, start, end in results:
             print(f"{path} [{start}:{end}]")
 
-    def search_dataset(self, dataset_path: str, k: int = 10,
-                       save_directory: str = "data/output/search_results"
-                       ) -> None:
+    def search_dataset(
+            self, dataset_path: str, k: int = 10,
+            save_directory: str = "data/output/search_results"
+    ) -> None:
         """Search every question of a dataset and save the results as JSON."""
         _check_k(k)
         pipeline.search_dataset(str(dataset_path), int(k),
@@ -42,8 +43,10 @@ class RAG:
         """Answer one query (not implemented yet)."""
         print("answer: not implemented yet")
 
-    def answer_dataset(self, student_search_results_path: str,
-                       save_directory: str) -> None:
+    def answer_dataset(
+            self, student_search_results_path: str,
+            save_directory: str = "data/output/search_results_and_answer"
+    ) -> None:
         pipeline.answer_dataset(student_search_results_path, save_directory)
 
     def evaluate(self, student_search_results_path: str,

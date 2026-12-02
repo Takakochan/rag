@@ -5,7 +5,10 @@ import json
 from src.bm25_tantivy import build_index, search
 from src.chunker import chunk_file
 from src.corpus import collect_files, read_file
-from src.model import Chunk, MinimalSearchResults, MinimalSource, RagDataset, StudentSearchResults
+from src.model import (
+    Chunk, MinimalSearchResults, MinimalSource,
+    RagDataset, StudentSearchResults, StudentSearchResultsAndAnswer,
+    MinimalAnswer)
 from src.generator import generate_answer
 
 def index(max_chunk_size: int = 2000,
@@ -25,6 +28,14 @@ def index(max_chunk_size: int = 2000,
 
 def search_dataset(dataset_path: str, k: int, save_directory: str,
                    index_dir: str = "data/processed/tantivy") -> None:
+    """_summary_
+        Sellect chunks which are most likely applopriate to generate answer
+    Args:
+        dataset_path (str): _description_
+        k (int): _description_
+        save_directory (str): _description_
+        index_dir (str, optional): _description_. Defaults to "data/processed/tantivy".
+    """
     dataset = RagDataset.model_validate_json(Path(dataset_path).read_text())
     results = []
     for q in dataset.rag_questions:
@@ -41,13 +52,37 @@ def search_dataset(dataset_path: str, k: int, save_directory: str,
     print(f"Saved {len(results)} results to {out}")
 
 
-def answer_dataset(student_search_results_path, save_derectory) -> None:
+def answer_dataset(student_search_results_path, save_directory) -> None:
+    """_summary_
+        Let LLm generate answer from StudentSearchedResults
+        Reasd StudentSearchResults
+           |
+        Generate each answer
+           |
+        Make objects of StudentSearchResultsAndAnswer
+           |
+        Save to JSON
+
+    Args:
+        student_search_results_path (_type_): _description_
+        save_directory (_type_): _description_
+    """
+    answers = []
     with open(student_search_results_path, "r", encoding="utf-8") as f:
         searched = StudentSearchResults.model_validate_json(f.read())
         for i in tqdm(searched.search_results, desc="Answering"):
             answer = generate_answer(i.question, i.retrieved_sources)
-            print(answer)
-
+            answers.append(MinimalAnswer(
+                question_id=i.question_id,
+                question=i.question,
+                retrieved_sources=i.retrieved_sources,
+                answer=answer
+                                         ))
+        result = StudentSearchResultsAndAnswer(search_results=answers, k=searched.k)
+    out = Path(save_directory) / Path(student_search_results_path).name
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(result.model_dump_json(indent=2))
+    print("answer_dataset done!!!")
 
 
 
