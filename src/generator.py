@@ -29,7 +29,7 @@ SYSTEM_PROMPT = (
 @lru_cache
 def _load_model() -> tuple[PreTrainedTokenizerBase, PreTrainedModel]:
     tokenizer = AutoTokenizer.from_pretrained(MODEL_NAME)
-    model = AutoModelForCausalLM.from_pretrained(MODEL_NAME, torch_dtype=torch.float32)
+    model = AutoModelForCausalLM.from_pretrained(MODEL_NAME, dtype=torch.float32)
     return tokenizer, model
 
 
