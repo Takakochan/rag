@@ -201,3 +201,13 @@ context contained was wrong.
 ### SPEED HACK
 model = AutoModelForCausalLM.from_pretrained(MODEL_NAME, dtype=torch.float32)
 this parameter dtype=torch.float32 can make the generation 3 times faster!
+
+### IDF
+https://en.wikipedia.org/wiki/Tf%E2%80%93idf
+短い版
+For IDF, I used the Lucene variant of the formula. With the original BM25 formula, the IDF becomes negative for terms that appear in more than half of the chunks.
+
+式も入れた版
+IDF. I used the Lucene variant of the BM25 IDF:
+IDF(t) = ln( (N − df(t) + 0.5) / (df(t) + 0.5) + 1 )
+where N is the number of chunks and df(t) is the number of chunks containing term t. In the original BM25 formula (without the + 1), the IDF becomes negative for terms that appear in more than half of the chunks, so matching a very common word would lower a chunk's score. The + 1 keeps the IDF positive. This is also the formula used by Elasticsearch and by bm25s (method="lucene"), which let me check my implementation against bm25s.
