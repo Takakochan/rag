@@ -68,13 +68,14 @@ def _to_chunks(
     file_path: str, text: str, sections: list[Section], max_chunk_size: int
 ) -> list[Chunk]:
     """Split oversized sections and build Chunk objects, skipping blanks."""
+    kind = ChunkKind.from_path(file_path)
     chunks: list[Chunk] = []
     for start, end, title in sections:
         for s, e in split_by_line(text, start, end, max_chunk_size):
             if text[s:e].strip():
                 chunks.append(Chunk(
                     file_path=file_path, first_char_index=s, last_char_index=e,
-                    kind=ChunkKind.DOCS, title=title,
+                    kind=kind, title=title,
                 ))
     return chunks
 

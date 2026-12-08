@@ -2,7 +2,7 @@ from pathlib import Path
 from tqdm import tqdm
 import time
 import json
-from src.bm25_tantivy import build_index, search
+from src.retreaval.bm25 import build_index, search
 from src.chunker import chunk_file
 from src.corpus import collect_files, read_file
 from src.model import (
@@ -12,7 +12,7 @@ from src.model import (
 from src.generator import generate_answer
 
 def index(max_chunk_size: int = 2000,
-          index_dir: str = "data/processed/tantivy") -> None:
+          index_dir: str = "data/processed/bm25") -> None:
     start = time.time()
     texts: dict[str, str] = {}
     chunks: list[Chunk] = []
@@ -27,14 +27,14 @@ def index(max_chunk_size: int = 2000,
 
 
 def search_dataset(dataset_path: str, k: int, save_directory: str,
-                   index_dir: str = "data/processed/tantivy") -> None:
+                   index_dir: str = "data/processed/bm25") -> None:
     """_summary_
         Sellect chunks which are most likely applopriate to generate answer
     Args:
         dataset_path (str): _description_
         k (int): _description_
         save_directory (str): _description_
-        index_dir (str, optional): _description_. Defaults to "data/processed/tantivy".
+        index_dir (str, optional): _description_. Defaults to "data/processed/bm25".
     """
     dataset = RagDataset.model_validate_json(Path(dataset_path).read_text())
     results = []

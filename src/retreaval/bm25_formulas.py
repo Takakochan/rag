@@ -3,6 +3,8 @@ import math
 
 def idf(df: dict[str, int], n_docs: int) -> dict[str, float]:
     """IDF: (N − df + 0.5) / (df + 0.5) + 1  =  (N + 1) / (df + 0.5)
+    N: コーパスに含まれる文書の総数 N =|D|
+    |{d∈D:t∈d}| : 単語tが出現する文書の数 （すなわち、 tf(t,d)≠0でなくてはならない）。 もしその語がコーパスに存在しない場合、これはゼロ除算を招く。それゆえに、分母を1+|{d∈D:t∈d}|と調整するのが一般的である。
     Lucene varian see README
     Args:
         df (dict[str, int]): _description_
@@ -29,7 +31,7 @@ def term_weight(
     K = k1 × (1 − b + b × length / avgdl)     ← ステップ2：長さの調整
     weight = idf_value × tf × (k1 + 1) / (tf + K)  ← ステップ3と4：tf の部分 × IDF
     Args:
-        tf (int): tf
+        tf (int): term frequency
         length (int): length
         avgdl (float): _description_
         idf_value (float): _description_

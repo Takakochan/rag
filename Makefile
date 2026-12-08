@@ -1,4 +1,4 @@
-MAIN_PROGRAM := main.py
+ARGS ?=
 
 FLAKE8_FLAGS += --color always
 FLAKE8_FLAGS += --exclude .mypy_cache,.pytest_cache,.ruff_cache,.venv
@@ -17,13 +17,13 @@ RM := rm -rf
 all: install run
 
 install:
-	uv install
+	uv sync
 
 run:
-	uv run $(MAIN_PROGRAM)
+	uv run python -m src $(ARGS)
 
 debug:
-	uv run python -m pdb $(MAIN_PROGRAM)
+	uv run python -m pdb -m src $(ARGS)
 
 test:
 	uv run pytest
@@ -49,7 +49,7 @@ lint-strict:
 	uvx mypy $(MYPY_FLAGS) --strict .
 	uvx ruff format --check $(RUFF_FORMAT_CHECK_FLAGS)
 	uvx ruff check $(RUFF_CHECK_FLAGS)
-	uvx tmake lint LINT_TARGET="src/chunkers src/corpus.py"y check $(TY_CHECK_FLAGS)
+	uvx ty check $(TY_CHECK_FLAGS) .
 
 format:
 	uvx ruff check --fix --select=I001

@@ -4,11 +4,11 @@ import fire
 from pydantic import ValidationError
 
 from src import pipeline
-from src.bm25_tantivy import search as bm25_search
 from src.config import DEFAULT_MAX_CHUNK_SIZE
+from src.retreaval.bm25 import search as bm25_search
 from src.generator import generate_answer
 
-INDEX_DIR = "data/processed/tantivy"
+INDEX_DIR = "data/processed/bm25"
 
 
 class RAG:

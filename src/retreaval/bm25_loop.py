@@ -1,13 +1,11 @@
 from collections import Counter
 from src.retreaval.bm25_formulas import term_weight
 
+# tf-idfは2つの統計量、term frequency (tf)と、
+# inverse document frequency (idf) の積である。
+# 双方の統計量には、厳密な値を決定するために様々な手法が存在している。
+# 式は、文書やWebページにおけるキーワードやフレーズの重要性を定義することを目的とする。
 
-"""
-    tf-idfは2つの統計量、term frequency (tf)と、
-    inverse document frequency (idf) の積である。
-    双方の統計量には、厳密な値を決定するために様々な手法が存在している。
-    式は、文書やWebページにおけるキーワードやフレーズの重要性を定義することを目的とする。
-"""
 
 def count_terms(docs: list[list[str]]) -> list[Counter[str]]:
     """tf: term frequency
