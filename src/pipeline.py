@@ -2,8 +2,8 @@ from pathlib import Path
 from tqdm import tqdm
 import time
 import json
-from src.bm25_tantivy import build_index, search
-# from src.retreaval.bm25 import build_index, search
+# from src.bm25_tantivy import build_index, search
+from src.retreaval.bm25 import build_index, search
 from src.chunker import chunk_file
 from src.corpus import collect_files, read_file
 from src.model import (
