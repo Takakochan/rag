@@ -14,28 +14,92 @@ model is told to say *"I don't know."*
 | Part | Status |
 |---|---|
 | Chunking (Python and Markdown) | ✅ done |
-| BM25 index and search (tantivy) | ✅ done |
+| BM25 index and search (from-scratch, `src/retreaval/`) | ✅ done, in production |
 | Search over a question set → JSON | ✅ done (valid for the grader) |
 | Answer generation over a question set → JSON | ✅ done |
 | CLI with Python Fire | ✅ `index`, `search`, `search_dataset`, `answer_dataset` |
 | `answer` (one question) and `evaluate` (recall@k) commands | ⬜ not yet |
 
+The BM25 ranking itself (IDF, term weights, scoring loop) was written from
+scratch in `src/retreaval/` rather than using the `tantivy` library, as a way
+to understand the algorithm rather than just call it. The old `tantivy`-backed
+implementation (`src/bm25_tantivy.py`) is still in the repo but is no longer
+used by the pipeline.
+
 ## Results
 
-Retrieval recall@5 on the public question sets, measured with the project's grader:
+Retrieval recall@5 on the public question sets, measured with the project's
+official grader (`moulinette`):
 
 | Question set | recall@5 | Target |
 |---|---|---|
-| Documentation questions | **83%** | 80% |
-| Code questions | **71%** | 50% |
+| Documentation questions | **82.0%** | 80% |
+| Code questions | **84.8%** | 50% |
 
-Indexing finishes well within the 5-minute limit, and searching a question set
-takes about 3.6 seconds (limit: 90 seconds).
+Indexing 976 files into 12,443 chunks takes about 6.7 seconds (limit: 5
+minutes). Searching the ~200 public questions takes about 15 seconds total
+(limit: 90 seconds) — see the caching note below for why this wasn't always
+true.
+
+### Tokenizer experiment: making code identifiers searchable
+
+Early on, the from-scratch BM25 tokenized everything the same way: lowercase,
+whole words. That is fine for prose, but it misses most of a codebase's
+vocabulary — a question like *"How does `FusedMoEActivationFormat` work?"*
+can only match a chunk containing that exact literal identifier, never a
+chunk that happens to describe "fused", "activation", or "format" in
+isolation. A query for `fused_batched_moe` has the same problem.
+
+**What I tried, in order:**
+
+1. **Split tokenizer everywhere.** Split snake_case (`.split("_")`) and
+   camelCase (regex lookaround:
+   `(?<=[a-z0-9])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])`) for *all* text, docs
+   included. Code recall went up, but docs recall dropped — splitting
+   ordinary English words that happen to contain capitals, or chunk titles,
+   adds noise that doesn't help natural-language questions.
+
+2. **"Hybrid A": tokenize by chunk kind, union at query time.** At indexing
+   time, a chunk is tokenized with the split tokenizer if it's a code chunk
+   (`ChunkKind.CODE`) and the plain tokenizer if it's a docs chunk. Since
+   which kind a *question* is about isn't known ahead of retrieval, the
+   query is tokenized both ways and the token lists are unioned (with
+   `dict.fromkeys` to dedupe), then searched against one shared BM25 index.
+   This is what shipped (`src/retreaval/tokenize.py`).
+
+3. **"Hybrid B": split the query by chunk kind too**, i.e. only compare
+   split-query-tokens against code chunks and plain-query-tokens against
+   docs chunks, instead of unioning everything into one bag. Measured worse:
+   docs recall fell to 79.0%, under the 80% target. Reverted in favor of
+   Hybrid A.
+
+4. **Separate retrieval pools (docs-only vs. code-only), with the query
+   routed by its top BM25 score.** The idea was to stop code and docs chunks
+   from competing directly, since the vLLM corpus has roughly 11,394 code
+   chunks against 1,049 docs chunks (~11:1) and splitting inflates the code
+   side's matchable vocabulary further — any raw score comparison favors
+   code. Tried score-based routing: docs recall collapsed to 47.0%, because
+   score scales aren't comparable across differently-sized/differently-
+   tokenized corpora. Tried a lexical/surface classifier (camelCase or
+   underscore presence in the question) instead of a score-based one: still
+   unreliable, partly because "vLLM" itself matches the camelCase pattern
+   and appears in almost every question. Also, whenever such a classifier
+   misroutes a code question to the docs-only pool (or vice versa), that
+   question loses access to the other pool's chunks entirely — a
+   classification mistake becomes a retrieval miss, not just a ranking
+   change. None of these beat Hybrid A, so pool separation was abandoned.
+
+**Why Hybrid A is enough:** unioning both tokenizations at query time means
+a question never has to be classified at all — every query token that
+*could* match either representation gets a chance to, and the kind-aware
+chunk tokenization still keeps code identifiers searchable by their parts.
+The corpus-imbalance problem that broke pool separation never comes up,
+because docs and code chunks are never compared as separate populations.
 
 ## How it works
 
 ```
-vLLM repo ──► chunking ──► BM25 index (tantivy)
+vLLM repo ──► chunking ──► BM25 index (from scratch, src/retreaval/)
                                  │
 question ──────────────────► top-k chunks ──► Qwen3-0.6B ──► answer + sources
 ```
@@ -50,9 +114,17 @@ question ──────────────────► top-k chunks 
      ignored). A very small section (< 200 characters) is merged into the next
      one if the result still fits.
    - Every chunk is at most 2,000 characters.
-3. **Index** (`src/bm25_tantivy.py`) — BM25 with [tantivy](https://tantivy-py.readthedocs.io/en/latest/).
-   The indexed text is the section title + the file path + the chunk text, so a
-   question that names a file or a function can match on the path and the title too.
+3. **Index** (`src/retreaval/`) — BM25 implemented from scratch (Lucene IDF
+   variant, k1=1.5, b=0.75; see `bm25_formulas.py` / `bm25_loop.py`). The
+   indexed text is the section title + the file path + the chunk text, so a
+   question that names a file or a function can match on the path and the
+   title too. Tokenization is kind-aware — see "Tokenizer experiment" above.
+   The built index (term weights, doc lengths) is persisted as JSON under
+   `data/processed/bm25/` and parsed once per process (`functools.lru_cache`)
+   rather than re-read on every query — an earlier version re-parsed the
+   multi-MB weights file on every single `search()` call, which made
+   `search_dataset` take ~50 seconds per 100 questions; caching brought that
+   down to ~7.5 seconds.
 4. **Answer** (`src/generator.py`) — the top chunks are added to the context in
    ranking order until a 3,000-token budget is full. The system prompt tells the
    model to use only the context, not to add dates, numbers or names that are not
@@ -64,8 +136,10 @@ question ──────────────────► top-k chunks 
 Questions about a codebase are full of exact identifiers (function names, flags,
 file names). TF-IDF-style scoring rewards words that are rare in the corpus but
 frequent in a chunk, which is exactly what those identifiers are. BM25 is the
-improved form of TF-IDF used by search engines such as tantivy. It runs on CPU,
-needs no model download, and already reached the recall targets above.
+improved form of TF-IDF used by search engines such as tantivy (the library
+this project started with before the ranking was reimplemented from scratch).
+It runs on CPU, needs no model download, and already reached the recall
+targets above.
 
 ## Case study: hallucination or not?
 
@@ -136,7 +210,9 @@ src/
   chunker.py       choose the chunker by file type
   chunkers/own.py  Python (ast) and Markdown (heading) chunkers
   chunkers/library.py  alternative chunker using semantic-text-splitter
-  bm25_tantivy.py  BM25 index and search
+  retreaval/       BM25 from scratch: formulas, scoring loop, tokenizer,
+                   build_index/search (used by the pipeline)
+  bm25_tantivy.py  old tantivy-backed BM25 index and search (unused now)
   pipeline.py      index / search_dataset / answer_dataset
   generator.py     context building and answer generation with Qwen3-0.6B
   model.py         pydantic data models for the input and output files
@@ -203,6 +279,7 @@ model = AutoModelForCausalLM.from_pretrained(MODEL_NAME, dtype=torch.float32)
 this parameter dtype=torch.float32 can make the generation 3 times faster!
 
 ### IDF
+https://www.elastic.co/jp/blog/practical-bm25-part-2-the-bm25-algorithm-and-its-variables
 https://en.wikipedia.org/wiki/Tf%E2%80%93idf
 短い版
 For IDF, I used the Lucene variant of the formula. With the original BM25 formula, the IDF becomes negative for terms that appear in more than half of the chunks.

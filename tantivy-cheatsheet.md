@@ -49,7 +49,7 @@ tantivy.Index.exists("data/processed/tantivy")                             # あ
 ## 3. 文書を追加する：writer
 
 ```python
-writer = index.writer()                 # heap_size=... でメモリ量を指定できる
+writer = index.writer()     # heap_size=... でメモリ量を指定できる
 writer.add_document(tantivy.Document(
     file_path=chunk.file_path,
     start=chunk.first_char_index,

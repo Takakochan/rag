@@ -9,6 +9,7 @@ from src.retreaval.bm25_formulas import term_weight
     式は、文書やWebページにおけるキーワードやフレーズの重要性を定義することを目的とする。
 """
 
+
 def count_terms(docs: list[list[str]]) -> list[Counter[str]]:
     """tf: term frequency
     Args:
@@ -77,8 +78,6 @@ def bm25_weights(
             weights[term] = term_weight(freq, length, avgdl, idf_values[term], k1, b)
         result.append(weights)
     return result
-
-
 
 
 def search(
