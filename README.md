@@ -96,6 +96,47 @@ chunk tokenization still keeps code identifiers searchable by their parts.
 The corpus-imbalance problem that broke pool separation never comes up,
 because docs and code chunks are never compared as separate populations.
 
+### Tantivy vs. from-scratch BM25: isolating tokenization from the ranking formula
+
+Both backends in this repo (`src/bm25_tantivy.py`, kept but unused, and
+`src/retreaval/`) index the exact same text per chunk (`title + file_path +
+body`) and score with essentially the same Lucene-variant BM25. The only
+thing that differs between them is tokenization, which makes it possible to
+measure, with the real grader, how much of the recall gap tokenization alone
+explains:
+
+| Backend | Docs recall@5 | Code recall@5 |
+|---|---|---|
+| tantivy (default tokenizer) | 83.0% | 70.7% |
+| From-scratch BM25, hybrid tokenizer (shipped) | 82.0% | **84.8%** |
+| From-scratch BM25, plain tokenizer only (no hybrid) | **84.0%** | 58.6% |
+
+- **Tokenization explains the whole gap, not the ranking formula.** Both
+  backends compute the same BM25 variant over the same indexed text, so none
+  of the 14-point swing on code questions comes from `k1`/`b` tuning or the
+  IDF formula — all of it comes from how the text was split into tokens.
+- **tantivy's default tokenizer already splits snake_case, but not
+  camelCase.** Checked directly against a live tantivy index: it treats `_`
+  as a word boundary (`max_model_len` → `max`/`model`/`len`), which is most
+  of why it still reaches 70.7% on code questions with no custom tokenizer
+  at all, but it indexes `FusedMoEActivationFormat` as a single lowercase
+  token. Splitting camelCase too is what the from-scratch hybrid tokenizer
+  adds, and it accounts for the remaining gap up to 84.8%.
+- **Without the hybrid tokenizer, from-scratch BM25 wins on docs instead of
+  losing to tantivy** (84.0% vs. 83.0%), at the cost of losing badly on code
+  (58.6% vs. 70.7%) — the inverse trade-off. Since docs chunks are tokenized
+  identically (plain) in both the hybrid and plain-only variants, that
+  2-point docs difference comes entirely from the *query* side: the hybrid
+  tokenizer unions plain and split tokens for every query, and the extra
+  split-tokens it adds to a documentation question are pure noise. Noise
+  added on the query side costs a little, even when the corpus side gains a
+  lot elsewhere.
+- **A single blended recall@5 would have hidden this trade-off.** Only
+  evaluating docs and code questions as separate sets exposed that the
+  hybrid tokenizer is a small net negative for one and a large net positive
+  for the other; one averaged number across both sets would have looked
+  like a clean, unconditional win.
+
 ## How it works
 
 ```
