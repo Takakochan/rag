@@ -1,7 +1,6 @@
 from pathlib import Path
 from tqdm import tqdm
 import time
-import json
 # from src.bm25_tantivy import build_index, search
 from src.retreaval.bm25 import build_index, search
 from src.chunker import chunk_file
@@ -11,6 +10,7 @@ from src.model import (
     RagDataset, StudentSearchResults, StudentSearchResultsAndAnswer,
     MinimalAnswer)
 from src.generator import generate_answer
+
 
 def index(max_chunk_size: int = 2000,
           index_dir: str = "data/processed/tantivy") -> None:
@@ -24,7 +24,9 @@ def index(max_chunk_size: int = 2000,
         texts[path] = text
         chunks.extend(chunk_file(path, text, max_chunk_size))
     build_index(chunks, texts, index_dir)
-    print(f"{len(texts)} files, {len(chunks)} chunks, {time.time() - start:.1f}s")
+    print(
+        f"{len(texts)} files, {len(chunks)} chunks, {time.time() - start:.1f}s"
+    )
 
 
 def search_dataset(dataset_path: str, k: int, save_directory: str,
@@ -35,7 +37,8 @@ def search_dataset(dataset_path: str, k: int, save_directory: str,
         dataset_path (str): _description_
         k (int): _description_
         save_directory (str): _description_
-        index_dir (str, optional): _description_. Defaults to "data/processed/tantivy".
+        index_dir (str, optional): _description_.
+        Defaults to "data/processed/tantivy".
     """
     dataset = RagDataset.model_validate_json(Path(dataset_path).read_text())
     results = []
@@ -79,19 +82,20 @@ def answer_dataset(student_search_results_path, save_directory) -> None:
                 retrieved_sources=i.retrieved_sources,
                 answer=answer
                                          ))
-        result = StudentSearchResultsAndAnswer(search_results=answers, k=searched.k)
+        result = StudentSearchResultsAndAnswer(
+            search_results=answers, k=searched.k
+            )
     out = Path(save_directory) / Path(student_search_results_path).name
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(result.model_dump_json(indent=2))
     print("answer_dataset done!!!")
-
-
-
-
 # student_search_results_path の JSON を
 # StudentSearchResults.model_validate_json で読む
-# 1問ずつ generate_answer(r.question, r.retrieved_sources) を呼ぶ（tqdm で進捗バーを付ける）
+# 1問ずつ generate_answer(r.question, r.retrieved_sources)
+# を呼ぶ（tqdm で進捗バーを付ける）
 # 結果を MinimalAnswer にする（r の中身 + answer）
-# 全部を StudentSearchResultsAndAnswer(search_results=..., k=searched.k) にして、save_directory に同じファイル名で保存する
+# 全部を StudentSearchResultsAndAnswer(search_results=...,
+# k=searched.k) にして、save_directory に同じファイル名で保存する
 # search_dataset とほぼ同じ形なので、それを見ながら書けます
-# __main__.py の answer_dataset メソッドで、print("not implemented yet") の代わりに pipeline.answer_dataset(...) を呼ぶ
+# __main__.py の answer_dataset メソッドで、print("not implemented yet") の代わりに
+# pipeline.answer_dataset(...) を呼ぶ

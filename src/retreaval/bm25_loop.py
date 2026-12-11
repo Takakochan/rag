@@ -64,7 +64,8 @@ def bm25_weights(
         tfs (list[Counter[str]]): term frequencies
         lengths (list[int]): Doc lengths
         idf_values (dict[str, float]): idfs
-        k1 (float, optional): term frequency saturation（頭打ちの強さ）. Defaults to 1.5.
+        k1 (float, optional): term frequency saturation（頭打ちの強さ）.
+        Defaults to 1.5.
         b (float, optional): length normalization strength. Defaults to 0.75.
 
     Returns:
@@ -75,7 +76,10 @@ def bm25_weights(
     for tf, length in zip(tfs, lengths):
         weights: dict[str, float] = {}
         for term, freq in tf.items():
-            weights[term] = term_weight(freq, length, avgdl, idf_values[term], k1, b)
+            weights[term] = term_weight(
+                freq, length, avgdl,
+                idf_values[term], k1, b
+            )
         result.append(weights)
     return result
 
@@ -87,11 +91,12 @@ def search(
 ) -> list[tuple[int, float]]:
     """全部のチャンクに点数を付けて、点数の高いチャンクを選ぶ
     入力：質問の単語のリスト（例：["lora", "config"]）、さっき作った weights、上位何件か k
-出力：(チャンクの番号, 点数) のリスト。点数の大きい順に k 件
+    出力：(チャンクの番号, 点数) のリスト。点数の大きい順に k 件
 
     Args:
         query (list[str]): Tokenized query terms (one question).
-        weights (list[dict[str, float]]): list of chunks [{d1 の表}, {d2 の表}, {d3 の表}, {d4 の表}]
+        weights (list[dict[str, float]]): list of chunks [{d1 の表}, {d2 の表},
+        {d3 の表}, {d4 の表}]
         k (int): Number of top chunks to return.
 
     Returns:
@@ -108,7 +113,3 @@ weights                      ← リスト：チャンクの並び
             total += chunk_weights.get(term, 0.0)
         score.append((i, total))
     return sorted(score, key=lambda pair: pair[1], reverse=True)[:k]
-
-
-
-

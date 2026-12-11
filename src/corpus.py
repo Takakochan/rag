@@ -2,7 +2,6 @@ from pathlib import Path
 from src.config import DEFAULT_INCLUDE, RAW_ROOT, EXCLUDE_DIRS
 
 
-# find files
 def collect_files(
         root: Path = RAW_ROOT,
         patterns: tuple[str, ...] = DEFAULT_INCLUDE,
@@ -11,7 +10,8 @@ def collect_files(
     collect file paths, dumped into tuple, so, no dupplicate
     Args:
         root (Path, optional): _description_. Defaults to RAW_ROOT.
-        patterns (tuple[str, ...], optional): _description_. Defaults to DEFAULT_INCLUDE.
+        patterns (tuple[str, ...], optional):
+        _description_. Defaults to DEFAULT_INCLUDE.
 
     Returns:
         list[str]: _description_
@@ -30,7 +30,6 @@ def collect_files(
     return [p.as_posix() for p in sorted(found)]
 
 
-#reading
 def read_file(path: str) -> str | None:
     """_summary_
     read a file and return as str
@@ -64,4 +63,3 @@ def load_span(file_path: str, start: int, end: int) -> str:
     if text is None:
         return ""
     return text[start:end]
-

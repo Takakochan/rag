@@ -33,7 +33,8 @@ def term_weight(
         length (int): length
         avgdl (float): _description_
         idf_value (float): _description_
-        k1 (float, optional): term frequency saturation（頭打ちの強さ）. Defaults to 1.5.
+        k1 (float, optional): term frequency saturation（頭打ちの強さ）.
+        Defaults to 1.5.
         b (float, optional): length normalization strength Defaults to 0.75.
     Returns:
         float: _description_
