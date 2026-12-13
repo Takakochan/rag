@@ -13,3 +13,11 @@ def chunk_file(
     else:
         chunk = chunk_markdown(file_path, text, max_chunk_size)
     return chunk
+
+
+def chunk_text(
+        c: Chunk, texts: dict[str, str]) -> str:
+    """extract chunks
+    """
+    return texts[c.file_path][c.first_char_index:c.last_char_index]
+

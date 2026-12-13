@@ -1,7 +1,7 @@
 import pytest
 
-from src.retreaval.bm25_formulas import idf
-from src.retreaval.bm25_loop import (
+from src.retrieval.bm25_formulas import idf
+from src.retrieval.bm25_loop import (
     bm25_weights,
     count_terms,
     doc_lengths,

@@ -3,18 +3,25 @@ from functools import lru_cache
 from pathlib import Path
 
 from src.model import Chunk
-from src.retreaval.bm25_formulas import idf
-from src.retreaval.bm25_loop import (
+from src.retrieval.bm25_formulas import idf
+from src.retrieval.bm25_loop import (
     bm25_weights,
     count_terms,
     doc_lengths,
     document_frequency,
 )
-from src.retreaval.bm25_loop import search as _search_weights
-from src.retreaval.tokenize import tokenize_chunk, tokenize_query
+from src.retrieval.bm25_loop import search as _search_weights
+from src.retrieval.tokenize import tokenize_chunk, tokenize_query
+from src.chunker import chunk_text
 
 _SOURCES_FILE = "sources.json"
 _WEIGHTS_FILE = "weights.json"
+
+
+def save_chunks(sources: str, weights: str, index_dir: str) -> None:
+    Path(index_dir).mkdir(parents=True, exist_ok=True)
+    Path(index_dir, _SOURCES_FILE).write_text(json.dumps(sources))
+    Path(index_dir, _WEIGHTS_FILE).write_text(json.dumps(weights))
 
 
 def build_index(
@@ -26,7 +33,7 @@ def build_index(
     docs = [
         tokenize_chunk(
             f"{c.title} {c.file_path} "
-            f"{texts[c.file_path][c.first_char_index:c.last_char_index]}",
+            f"{chunk_text(c, texts)}",
             c.file_path,
         )
         for c in chunks
@@ -41,10 +48,7 @@ def build_index(
          "end": c.last_char_index}
         for c in chunks
     ]
-
-    Path(index_dir).mkdir(parents=True, exist_ok=True)
-    Path(index_dir, _SOURCES_FILE).write_text(json.dumps(sources))
-    Path(index_dir, _WEIGHTS_FILE).write_text(json.dumps(weights))
+    save_chunks(sources, weights, index_dir)
 
 
 @lru_cache

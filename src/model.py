@@ -68,3 +68,13 @@ class Chunk(BaseModel):
     last_char_index: int
     kind: ChunkKind
     title: str = ""
+
+
+class EmbeddingMeta(BaseModel):
+    """Metadata describing how the chunk embeddings were built."""
+    model_name: str
+    n_dimensions: int
+    n_chunks: int = Field(gt=0)
+    l2_normalize: bool
+    max_seq_length: int
+

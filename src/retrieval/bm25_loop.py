@@ -1,5 +1,5 @@
 from collections import Counter
-from src.retreaval.bm25_formulas import term_weight
+from src.retrieval.bm25_formulas import term_weight
 
 
 """

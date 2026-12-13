@@ -8,6 +8,7 @@ dependencies = [
     "fire>=0.7.1",
     "pydantic>=2.14.3",
     "semantic-text-splitter>=0.33.6",
+    "sentence-transformers>=6.3.0",
     "tantivy>=0.27.0",
     "torch>=2.15.0",
     "tqdm>=4.70.1",

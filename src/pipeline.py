@@ -2,7 +2,9 @@ from pathlib import Path
 from tqdm import tqdm
 import time
 # from src.bm25_tantivy import build_index, search
-from src.retreaval.bm25 import build_index, search
+# src/pipeline.py
+from src.config import SEMANTIC_DIR
+from src.retrieval.bm25 import build_index, search
 from src.chunker import chunk_file
 from src.corpus import collect_files, read_file
 from src.model import (
@@ -10,6 +12,7 @@ from src.model import (
     RagDataset, StudentSearchResults, StudentSearchResultsAndAnswer,
     MinimalAnswer)
 from src.generator import generate_answer
+from src.semantic import build_index as build_semantic_index
 
 
 def index(max_chunk_size: int = 2000,
@@ -24,6 +27,7 @@ def index(max_chunk_size: int = 2000,
         texts[path] = text
         chunks.extend(chunk_file(path, text, max_chunk_size))
     build_index(chunks, texts, index_dir)
+    build_semantic_index(chunks, texts, SEMANTIC_DIR)
     print(
         f"{len(texts)} files, {len(chunks)} chunks, {time.time() - start:.1f}s"
     )
