@@ -1,6 +1,7 @@
 from pathlib import Path
 from tqdm import tqdm
 import time
+import uuid
 # from src.bm25_tantivy import build_index, search
 # src/pipeline.py
 from src.config import SEMANTIC_DIR
@@ -12,11 +13,22 @@ from src.model import (
     RagDataset, StudentSearchResults, StudentSearchResultsAndAnswer,
     MinimalAnswer)
 from src.generator import generate_answer
+from src.semantic import remove_semantic_index
 from src.semantic import build_index as build_semantic_index
 
 
+def retrieve_sources(
+        query: str, k: int, index_dir: str
+    ) -> list[MinimalSource]:
+    """Return the top-k chunk locations for a query."""
+    return [MinimalSource(file_path=f, first_character_index=s,
+                          last_character_index=e)
+            for f, s, e in search(query, k, index_dir)]
+
+
 def index(max_chunk_size: int = 2000,
-          index_dir: str = "data/processed/tantivy") -> None:
+          index_dir: str = "data/processed/tantivy",
+          semantic_search: bool = False) -> None:
     start = time.time()
     texts: dict[str, str] = {}
     chunks: list[Chunk] = []
@@ -27,7 +39,10 @@ def index(max_chunk_size: int = 2000,
         texts[path] = text
         chunks.extend(chunk_file(path, text, max_chunk_size))
     build_index(chunks, texts, index_dir)
-    build_semantic_index(chunks, texts, SEMANTIC_DIR)
+    if semantic_search:
+        build_semantic_index(chunks, texts, SEMANTIC_DIR)
+    else:
+        remove_semantic_index(SEMANTIC_DIR)
     print(
         f"{len(texts)} files, {len(chunks)} chunks, {time.time() - start:.1f}s"
     )
@@ -47,9 +62,7 @@ def search_dataset(dataset_path: str, k: int, save_directory: str,
     dataset = RagDataset.model_validate_json(Path(dataset_path).read_text())
     results = []
     for q in dataset.rag_questions:
-        sources = [MinimalSource(file_path=f, first_character_index=s,
-                                 last_character_index=e)
-                   for f, s, e in search(q.question, k, index_dir)]
+        sources = retrieve_sources(q.question, k, index_dir)
         results.append(MinimalSearchResults(
             question_id=q.question_id, question=q.question,
             retrieved_sources=sources))
@@ -103,3 +116,12 @@ def answer_dataset(student_search_results_path, save_directory) -> None:
 # search_dataset とほぼ同じ形なので、それを見ながら書けます
 # __main__.py の answer_dataset メソッドで、print("not implemented yet") の代わりに
 # pipeline.answer_dataset(...) を呼ぶ
+def answer(query: str, k: int, index_dir: str) -> MinimalAnswer:
+    """Retrieve context for one question and generate an answer."""
+    sources = retrieve_sources(query, k, index_dir)
+    if not sources:
+        text = "I don't know."      # k=0 や検索結果なし → モデルを呼ばない
+    else:
+        text = generate_answer(query, sources)
+    return MinimalAnswer(question_id=str(uuid.uuid4()), question=query,
+                         retrieved_sources=sources, answer=text)

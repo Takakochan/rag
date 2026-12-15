@@ -13,12 +13,22 @@ INDEX_DIR = "data/processed/tantivy"
 class RAG:
     """RAG over the vLLM repository."""
 
-    def index(self, max_chunk_size: int = DEFAULT_MAX_CHUNK_SIZE) -> None:
-        """Chunk data/raw/ and build the index under data/processed/."""
-        if not 0 < int(max_chunk_size) <= DEFAULT_MAX_CHUNK_SIZE:
+    def index(self, max_chunk_size: int = DEFAULT_MAX_CHUNK_SIZE,
+              semantic: bool = False) -> None:
+        """Chunk data/raw/ and build the index under data/processed/.
+
+        With --semantic, also build the sentence-embedding index.
+        """
+        if (isinstance(max_chunk_size, bool)
+                or not isinstance(max_chunk_size, int)):
+            raise ValueError("max_chunk_size must be an integer")
+        if not 0 < max_chunk_size <= DEFAULT_MAX_CHUNK_SIZE:
             raise ValueError("max_chunk_size must be between 1 and "
                              f"{DEFAULT_MAX_CHUNK_SIZE}")
-        pipeline.index(int(max_chunk_size), INDEX_DIR)
+        if not isinstance(semantic, bool):
+            raise ValueError(
+                "semantic must be a flag: use --semantic or omit it")
+        pipeline.index(max_chunk_size, INDEX_DIR, semantic)
 
     def search(self, query: str, k: int = 10) -> None:
         """Print the top-k sources for one query."""
@@ -40,7 +50,18 @@ class RAG:
 
     def answer(self, query: str, k: int = 10) -> None:
         """Answer one query (not implemented yet)."""
-        print("answer: not implemented yet")
+        _check_k(k)
+        if not isinstance(query, str):
+            query = str(query)
+        if not query.strip():
+            raise ValueError("Query can not be empty")
+        result = pipeline.answer(query, k, INDEX_DIR)
+        print(result.answer)
+        print()
+        print("Sources:")
+        for s in result.retrieved_sources:
+            print(f"  {s.file_path} "
+                  f"[{s.first_character_index}:{s.last_character_index}]")
 
     def answer_dataset(
             self, student_search_results_path: str,

@@ -1,19 +1,22 @@
 from sentence_transformers import SentenceTransformer
 from pathlib import Path
+from pydantic import TypeAdapter
 import numpy as np
-import json
 
-from typing import List
 from src.model import EmbeddingMeta
-from src.model import Chunk
+from src.model import Chunk, MinimalSource
 from src.chunker import chunk_text
 
 
 _EMBEDDINGS = "embeddings.npy"  # ベクトル本体 (12443, 384)	np.save(path, embeddings)
-_META_FILE = "embeddings_meta.json"  # EmbeddingMeta の中身	path.write_text(meta.model_dump_json(indent=2))
+_META_FILE = "embeddings_meta.json"  # EmbeddingMeta の中身
+_CHUNKS_FILE = "chunks.json"
+
+_SOURCES = TypeAdapter(list[MinimalSource])
 
 
-def load_model(model_name: str, max_seq_length: int = 200) -> SentenceTransformer:
+def load_model(
+        model_name: str, max_seq_length: int = 128) -> SentenceTransformer:
     model = SentenceTransformer(model_name)   # ① モデルを作って変数に入れる
     model.max_seq_length = max_seq_length     # ② 読める長さを 128 に変える
     return model                              # ③ 設定済みのモデルを返す
@@ -22,41 +25,64 @@ def load_model(model_name: str, max_seq_length: int = 200) -> SentenceTransforme
 def embed_texts(model: SentenceTransformer, texts: list[str],
                 normalize: bool = True) -> np.ndarray:
     """Embedd sentence, L2 normalized"""
-    return model.encode(texts, normalize_embeddings=normalize)      # (n, dim)
-      # (dim,)
+    return model.encode(texts, normalize_embeddings=normalize)
 
 
-def save_embeddings(embeddings: np.ndarray, meta: EmbeddingMeta,
-                    index_dir: str) -> None:
+def save_embeddings(embeddings: np.ndarray, sources: list[MinimalSource],
+                    meta: EmbeddingMeta, index_dir: str) -> None:
+    """Save embeddings, chunk locations and metadata (metadata last)."""
+    # 2. 保存する前にチェックする
+    if embeddings.ndim != 2:
+        raise ValueError(
+            f"embeddings must be 2-D, got shape {embeddings.shape}"
+            )
+    if not (embeddings.shape[0] == len(sources) == meta.n_chunks):
+        raise ValueError(
+            f"count mismatch: {embeddings.shape[0]} embeddings, "
+            f"{len(sources)} sources, meta says {meta.n_chunks}"
+        )
     Path(index_dir).mkdir(parents=True, exist_ok=True)
     np.save(Path(index_dir, _EMBEDDINGS), embeddings)
+    Path(index_dir, _CHUNKS_FILE).write_bytes(
+        _SOURCES.dump_json(sources, indent=2))
     Path(index_dir, _META_FILE).write_text(meta.model_dump_json(indent=2))
 
 
-def load_embeddings(index_dir: str,
-                    n_chunks: int) -> tuple[np.ndarray, EmbeddingMeta]: ...
-    # チャンク数が合わなければエラー
-
-
-
+# def load_embeddings(index_dir: str,
+#                     n_chunks: int) -> tuple[np.ndarray, EmbeddingMeta]: ...
+#     # チャンク数が合わなければエラー
 def build_index(
         chunks: list[Chunk], texts: dict[str, str], index_dir: str,
-                model_name: str = "all-MiniLM-L6-v2") -> None:
-    """load_model → テキストのリストを作る → embed_texts → EmbeddingMeta を作る → save_embeddings
+        model_name: str = "all-MiniLM-L6-v2") -> None:
+    """load_model → テキストのリストを作る → embed_texts →
+    EmbeddingMeta を作る → save_embeddings
     Args:
         chunks (list[Chunk]): _description_
         texts (dict[str, str]): _description_
         index_dir (str): _description_
-        model_name (str, optional): _description_. Defaults to "all-MiniLM-L6-v2".
+        model_name (str, optional): Defaults to "all-MiniLM-L6-v2".
     """
     model = load_model(model_name)
-    text_list: List[str] = []
+    text_list: list[str] = []
+    source: list[MinimalSource] = []
     for c in chunks:
         text = chunk_text(c, texts)
         text_list.append(text)
+        source.append(
+            MinimalSource(file_path=c.file_path,
+                          first_character_index=c.first_char_index,
+                          last_character_index=c.last_char_index,
+                          ))
     embedded_texts = embed_texts(model, text_list)
     meta = build_meta(model, model_name, embedded_texts)
-    save_embeddings(embedded_texts, meta, index_dir)
+    save_embeddings(embedded_texts, source, meta, index_dir)
+
+
+def remove_semantic_index(semantic_dir: str,) -> None:
+    """Delete the embedding files so that no stale embeddings are left behind.
+    """
+    for name in (_EMBEDDINGS, _META_FILE, _CHUNKS_FILE):
+        Path(semantic_dir, name).unlink(missing_ok=True)
 
 
 def build_meta(
@@ -78,7 +104,6 @@ def build_meta(
         max_seq_length=model.max_seq_length
         )
     return meta
-
 
 
 def cosine_scores(E: np.ndarray, q: np.ndarray) -> np.ndarray:
