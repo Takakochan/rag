@@ -6,6 +6,7 @@ from pydantic import ValidationError
 from src import pipeline
 from src.bm25_tantivy import search as bm25_search
 from src.config import DEFAULT_MAX_CHUNK_SIZE
+from src.evaluate import evaluate
 
 INDEX_DIR = "data/processed/tantivy"
 
@@ -72,7 +73,9 @@ class RAG:
     def evaluate(self, student_search_results_path: str,
                  dataset_path: str) -> None:
         """Report recall@k (not implemented yet)."""
-        print("evaluate: not implemented yet")
+        results = evaluate(student_search_results_path, dataset_path)
+        for k, recall in results.items():
+            print(f"Recall@{k}: {recall:.3f} ({recall:.1%})")
 
 
 def _check_k(k: int) -> None:
