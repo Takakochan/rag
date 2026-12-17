@@ -22,7 +22,7 @@ model is told to say *"I don't know."*
 | Search over a question set → JSON | ✅ done (valid for the grader) |
 | Answer generation over a question set → JSON | ✅ done |
 | CLI with Python Fire | ✅ `index`, `search`, `search_dataset`, `answer_dataset` |
-| `answer` (one question) and `evaluate` (recall@k) commands | ⬜ not yet <!-- TODO: required by the subject --> |
+| `answer` (one question) and `evaluate` (recall@k) commands | ✅ done |
 | Bonus 1: semantic embeddings | 🔨 index built, search in progress |
 | Bonus 2–5: hybrid retrieval, incremental indexing, caching, HTTP API | ⬜ not yet |
 
@@ -462,4 +462,3 @@ four attempts (see [Tokenizer: what I tried](#tokenizer-what-i-tried-in-order)).
 - <!-- TODO: if a coding agent wrote parts of the code (e.g. the first version of the chunkers), say which parts and how you checked them -->
 - All design choices, experiments and measurements in this README were run and
   checked by me with the official grader.
- 
