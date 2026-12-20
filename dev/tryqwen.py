@@ -43,3 +43,6 @@ content = tokenizer.decode(output_ids[index:], skip_special_tokens=True).strip("
 
 print("thinking content:", thinking_content)
 print("content:", content)
+from src.semantic import load_embeddings
+E3, S3, M3 = load_embeddings("/tmp/embtest")
+print(E3.shape, len(S3), M3.n_chunks)

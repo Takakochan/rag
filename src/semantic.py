@@ -3,8 +3,7 @@ from pathlib import Path
 from pydantic import TypeAdapter
 import numpy as np
 
-from src.model import EmbeddingMeta
-from src.model import Chunk, MinimalSource
+from src.model import Chunk, MinimalSource, EmbeddingMeta
 from src.chunker import chunk_text
 
 
@@ -31,7 +30,6 @@ def embed_texts(model: SentenceTransformer, texts: list[str],
 def save_embeddings(embeddings: np.ndarray, sources: list[MinimalSource],
                     meta: EmbeddingMeta, index_dir: str) -> None:
     """Save embeddings, chunk locations and metadata (metadata last)."""
-    # 2. 保存する前にチェックする
     if embeddings.ndim != 2:
         raise ValueError(
             f"embeddings must be 2-D, got shape {embeddings.shape}"
@@ -48,9 +46,23 @@ def save_embeddings(embeddings: np.ndarray, sources: list[MinimalSource],
     Path(index_dir, _META_FILE).write_text(meta.model_dump_json(indent=2))
 
 
-# def load_embeddings(index_dir: str,
-#                     n_chunks: int) -> tuple[np.ndarray, EmbeddingMeta]: ...
-#     # チャンク数が合わなければエラー
+def load_embeddings(
+        semantic_dir: str,
+        ) -> tuple[np.ndarray, list[MinimalSource], EmbeddingMeta]:
+    meta_path = Path(semantic_dir, _META_FILE)
+    if not meta_path.exists():
+        raise FileNotFoundError("no embedding index: run `index --semantic` first")
+    meta = EmbeddingMeta.model_validate_json(meta_path.read_text())
+    embeddings = np.load(Path(semantic_dir, _EMBEDDINGS), mmap_mode="r")
+    sources = _SOURCES.validate_json(Path(semantic_dir, _CHUNKS_FILE).read_bytes())
+    if embeddings.ndim != 2 or embeddings.shape[1] != meta.n_dimensions:
+        raise ValueError(f"unexpected embeddings shape {embeddings.shape}")
+    if not (embeddings.shape[0] == len(sources) == meta.n_chunks):
+        raise ValueError("embedding files do not match: "
+                         "run `index --semantic` again")
+    return embeddings, sources, meta
+
+    
 def build_index(
         chunks: list[Chunk], texts: dict[str, str], index_dir: str,
         model_name: str = "all-MiniLM-L6-v2") -> None:
@@ -105,6 +117,11 @@ def build_meta(
         )
     return meta
 
+def embed_query(model: SentenceTransformer, query: str,
+                normalize: bool = True) -> np.ndarray:
+    """Embed one query into a (dim,) vector."""
+    return embed_texts(model, [query], normalize)[0]
+
 
 def cosine_scores(E: np.ndarray, q: np.ndarray) -> np.ndarray:
     """Similarity. E and q need to be L2 normalized
@@ -117,3 +134,24 @@ def cosine_scores(E: np.ndarray, q: np.ndarray) -> np.ndarray:
         np.ndarray: Similarity
     """
     return E @ q
+
+@functools.lru_cache(maxsize=1)
+def _semantic_index(semantic_dir: str):
+    embeddings, sources, meta = load_embeddings(semantic_dir)
+    model = load_model(meta.model_name, meta.max_seq_length)
+    return embeddings, sources, model
+
+
+def semantic_search(query: str, k: int,
+                    semantic_dir: str) -> list[MinimalSource]:
+    """Return the k chunks most similar to the query."""
+    embeddings, sources, model = _semantic_index(semantic_dir)
+    # ① 埋め込み・出典・モデルを用意する（4の関数から）
+    embed_query = embed_query(query)
+    # ② 質問をベクトルにする（embed_query）
+    
+    # ③ 全チャンクとの類似度を出す（cosine_scores）
+    # ④ スコアの高い順に k 個の行番号を取る
+    # ⑤ その行番号の sources を返す
+
+

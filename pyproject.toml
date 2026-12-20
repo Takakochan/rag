@@ -8,11 +8,11 @@ dependencies = [
     "fire>=0.7.1",
     "pydantic>=2.14.3",
     "semantic-text-splitter>=0.33.6",
-    "sentence-transformers>=6.3.0",
+    "sentence-transformers>=6.3.0 ; sys_platform != 'darwin' or platform_machine != 'x86_64'",
     "tantivy>=0.27.0",
-    "torch>=2.15.0",
+    "torch>=2.15.0 ; sys_platform != 'darwin' or platform_machine != 'x86_64'",
     "tqdm>=4.70.1",
-    "transformers>=5.24.1",
+    "transformers>=5.24.1 ; sys_platform != 'darwin' or platform_machine != 'x86_64'",
     "tree-sitter-python>=0.25.0",
 ]
 
