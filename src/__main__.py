@@ -5,8 +5,9 @@ from pydantic import ValidationError
 
 from src import pipeline
 from src.bm25_tantivy import search as bm25_search
-from src.config import DEFAULT_MAX_CHUNK_SIZE
+from src.config import DEFAULT_MAX_CHUNK_SIZE, SEMANTIC_DIR
 from src.evaluate import evaluate
+from src.semantic import semantic_search
 
 INDEX_DIR = "data/processed/tantivy"
 
@@ -31,23 +32,32 @@ class RAG:
                 "semantic must be a flag: use --semantic or omit it")
         pipeline.index(max_chunk_size, INDEX_DIR, semantic)
 
-    def search(self, query: str, k: int = 10) -> None:
+    def search(self, query: str, k: int = 10, semantic: bool = False) -> None:
         """Print the top-k sources for one query."""
         _check_k(k)
-        results = bm25_search(str(query), int(k), INDEX_DIR)
+        if semantic:
+            results = [
+                (s.file_path, s.first_character_index, s.last_character_index)
+                for s in semantic_search(str(query), int(k), SEMANTIC_DIR)
+            ]
+        else:
+            results = bm25_search(str(query), int(k), INDEX_DIR)
         if not results:
             print("No results.")
         for path, start, end in results:
             print(f"{path} [{start}:{end}]")
 
+
     def search_dataset(
             self, dataset_path: str, k: int = 10,
-            save_directory: str = "data/output/search_results"
+            save_directory: str = "data/output/search_results",
+            semantic: bool = False
     ) -> None:
         """Search every question of a dataset and save the results as JSON."""
         _check_k(k)
         pipeline.search_dataset(str(dataset_path), int(k),
-                                str(save_directory), INDEX_DIR)
+                                str(save_directory), INDEX_DIR,
+                                semantic=semantic)
 
     def answer(self, query: str, k: int = 10) -> None:
         """Answer one query (not implemented yet)."""
