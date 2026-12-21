@@ -2,7 +2,7 @@ from sentence_transformers import SentenceTransformer
 from pathlib import Path
 from pydantic import TypeAdapter
 import numpy as np
-
+import functools
 from src.model import Chunk, MinimalSource, EmbeddingMeta
 from src.chunker import chunk_text
 
@@ -117,13 +117,13 @@ def build_meta(
         )
     return meta
 
-def embed_query(model: SentenceTransformer, query: str,
+def _embed_query(model: SentenceTransformer, query: str,
                 normalize: bool = True) -> np.ndarray:
     """Embed one query into a (dim,) vector."""
     return embed_texts(model, [query], normalize)[0]
 
 
-def cosine_scores(E: np.ndarray, q: np.ndarray) -> np.ndarray:
+def _cosine_scores(E: np.ndarray, q: np.ndarray) -> np.ndarray:
     """Similarity. E and q need to be L2 normalized
 
     Args:
@@ -135,6 +135,7 @@ def cosine_scores(E: np.ndarray, q: np.ndarray) -> np.ndarray:
     """
     return E @ q
 
+
 @functools.lru_cache(maxsize=1)
 def _semantic_index(semantic_dir: str):
     embeddings, sources, meta = load_embeddings(semantic_dir)
@@ -145,13 +146,17 @@ def _semantic_index(semantic_dir: str):
 def semantic_search(query: str, k: int,
                     semantic_dir: str) -> list[MinimalSource]:
     """Return the k chunks most similar to the query."""
-    embeddings, sources, model = _semantic_index(semantic_dir)
+
+    semantic_index = _semantic_index(semantic_dir)
     # ① 埋め込み・出典・モデルを用意する（4の関数から）
-    embed_query = embed_query(query)
+    query = _embed_query(query)
     # ② 質問をベクトルにする（embed_query）
-    
     # ③ 全チャンクとの類似度を出す（cosine_scores）
+    index_dict: dict[float: tuple]
+
+    index_dict[semantic_index] = _cosine_scores(semantic_index[0], query)
     # ④ スコアの高い順に k 個の行番号を取る
+    
     # ⑤ その行番号の sources を返す
 
 
