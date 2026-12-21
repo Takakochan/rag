@@ -61,9 +61,11 @@ def _make_dict(file_path: str) -> dict[str, list[MinimalSource]]:
 
 
 def evaluate(student_search_results_path: str, dataset_path: str,
-             ks: tuple[int, ...] = (1, 3, 5, 10)) -> dict[int, float]: # 2つのファイルを読む → question_id で突き合わせる → k ごとに平均
+             ks: tuple[int, ...] = (1, 3, 5, 10)) -> dict[int, float]:
+    """2つのファイルを読む → question_id で突き合わせる → k ごとに平均"""
     truth_dict = _make_dict(dataset_path)
-    student = StudentSearchResults.model_validate_json(Path(student_search_results_path).read_text())
+    student = StudentSearchResults.model_validate_json(
+        Path(student_search_results_path).read_text())
     ks = tuple(k for k in ks if k <= student.k)
     scores: dict[int, list[float]] = {k: [] for k in ks}
     matched = 0

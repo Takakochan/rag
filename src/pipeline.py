@@ -13,14 +13,18 @@ from src.model import (
     RagDataset, StudentSearchResults, StudentSearchResultsAndAnswer,
     MinimalAnswer)
 from src.generator import generate_answer
-from src.semantic import remove_semantic_index
+from src.semantic import remove_semantic_index, semantic_search
 from src.semantic import build_index as build_semantic_index
+from src.config import SEMANTIC_DIR
 
 
 def retrieve_sources(
-        query: str, k: int, index_dir: str
+        query: str, k: int, index_dir: str,
+        semantic: bool = False
     ) -> list[MinimalSource]:
     """Return the top-k chunk locations for a query."""
+    if semantic:
+        return semantic_search(query, k, SEMANTIC_DIR)
     return [MinimalSource(file_path=f, first_character_index=s,
                           last_character_index=e)
             for f, s, e in search(query, k, index_dir)]
@@ -49,7 +53,8 @@ def index(max_chunk_size: int = 2000,
 
 
 def search_dataset(dataset_path: str, k: int, save_directory: str,
-                   index_dir: str = "data/processed/tantivy") -> None:
+                   index_dir: str = "data/processed/tantivy",
+                   semantic: bool = False) -> None:
     """_summary_
         Sellect chunks which are most likely applopriate to generate answer
     Args:
@@ -59,10 +64,11 @@ def search_dataset(dataset_path: str, k: int, save_directory: str,
         index_dir (str, optional): _description_.
         Defaults to "data/processed/tantivy".
     """
+
     dataset = RagDataset.model_validate_json(Path(dataset_path).read_text())
     results = []
     for q in dataset.rag_questions:
-        sources = retrieve_sources(q.question, k, index_dir)
+        sources = retrieve_sources(q.question, k, index_dir, semantic)
         results.append(MinimalSearchResults(
             question_id=q.question_id, question=q.question,
             retrieved_sources=sources))
