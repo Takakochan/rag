@@ -22,7 +22,7 @@ def split_by_line(
     return chunks
 
 
-def line_starts(text) -> list[int]:
+def line_starts(text: str) -> list[int]:
     """make a table of starting paragraphs. ast
     や markdown-it-py の行番号を、文字の位置に変換するのに使う
         \n	LF	Linux,macOS

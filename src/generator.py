@@ -17,7 +17,8 @@ SYSTEM_PROMPT = (
     "that are not written in the context. "
     "If the context does not answer the question, say \"I don't know.\" "
     "Keep the answer short."
-    "When the answer is a command or code, copy it exactly as written in the context, without shortening it."
+    "When the answer is a command or code, copy it exactly as "
+    "written in the context, without shortening it."
 )
 
 
@@ -80,8 +81,10 @@ def generate_answer(question: str, sources: list[MinimalSource],
         enable_thinking=False
     )
     model_inputs = tokenizer([text], return_tensors="pt").to(model.device)
-    generated_ids = model.generate(**model_inputs, max_new_tokens=260)
+    generated_ids = model.generate(  # type: ignore[operator]
+        **model_inputs, max_new_tokens=260
+        )
     output_ids = generated_ids[0][len(model_inputs.input_ids[0]):].tolist()
     return str(
-        tokenizer.decode(output_ids, skip_special_tokens=True).strip("\n")
-    )
+        tokenizer.decode(output_ids, skip_special_tokens=True)
+        ).strip("\n")

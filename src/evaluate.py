@@ -1,7 +1,7 @@
-from src.model import MinimalSource, AnsweredQuestion, RagDataset, StudentSearchResults
-
+from src.model import (
+    MinimalSource, AnsweredQuestion, RagDataset, StudentSearchResults
+)
 from pathlib import Path
-import json
 
 IoU_THRESHOLD = 0.05
 
@@ -79,11 +79,5 @@ def evaluate(student_search_results_path: str, dataset_path: str,
 
     if matched == 0:
         raise ValueError("no question_id in common: is dataset_path an "
-            "AnsweredQuestions file for the same question set?")
+                         "AnsweredQuestions file for the same question set?")
     return {k: sum(v) / len(v) for k, v in scores.items()}
-
-
-
-
-
-

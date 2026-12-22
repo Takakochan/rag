@@ -4,10 +4,9 @@ import fire
 from pydantic import ValidationError
 
 from src import pipeline
-from src.bm25_tantivy import search as bm25_search
-from src.config import DEFAULT_MAX_CHUNK_SIZE, SEMANTIC_DIR
+from src.config import DEFAULT_MAX_CHUNK_SIZE
 from src.evaluate import evaluate
-from src.semantic import semantic_search
+
 
 INDEX_DIR = "data/processed/tantivy"
 
@@ -32,32 +31,27 @@ class RAG:
                 "semantic must be a flag: use --semantic or omit it")
         pipeline.index(max_chunk_size, INDEX_DIR, semantic)
 
-    def search(self, query: str, k: int = 10, semantic: bool = False) -> None:
+    def search(self, query: str, k: int = 10, mode: str = "bm25") -> None:
         """Print the top-k sources for one query."""
         _check_k(k)
-        if semantic:
-            results = [
-                (s.file_path, s.first_character_index, s.last_character_index)
-                for s in semantic_search(str(query), int(k), SEMANTIC_DIR)
-            ]
-        else:
-            results = bm25_search(str(query), int(k), INDEX_DIR)
+        results = pipeline.retrieve_sources(str(query), int(k), INDEX_DIR,
+                                            mode=mode)
         if not results:
             print("No results.")
-        for path, start, end in results:
-            print(f"{path} [{start}:{end}]")
-
+        for s in results:
+            print(f"{s.file_path} "
+                  f"[{s.first_character_index}:{s.last_character_index}]")
 
     def search_dataset(
             self, dataset_path: str, k: int = 10,
             save_directory: str = "data/output/search_results",
-            semantic: bool = False
+            mode: str = "bm25"
     ) -> None:
         """Search every question of a dataset and save the results as JSON."""
         _check_k(k)
         pipeline.search_dataset(str(dataset_path), int(k),
                                 str(save_directory), INDEX_DIR,
-                                semantic=semantic)
+                                mode=mode)
 
     def answer(self, query: str, k: int = 10) -> None:
         """Answer one query (not implemented yet)."""

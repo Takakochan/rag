@@ -20,4 +20,3 @@ def chunk_text(
     """extract chunks
     """
     return texts[c.file_path][c.first_char_index:c.last_char_index]
-

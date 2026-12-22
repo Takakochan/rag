@@ -11,4 +11,5 @@ DEFAULT_INCLUDE: Final[tuple[str, ...]] = (
     "vllm/**/*.py", "docs/**/*.md", "*.md", "*.txt"
 )
 MIN_SECTION_SIZE: Final[int] = 200
-SEMANTIC_DIR: Final[Path] = "data/processed/semantic"
+SEMANTIC_DIR: Final[Path] = Path("data/processed/semantic")
+CORMACK_2009: Final[int] = 60
