@@ -21,9 +21,9 @@ model is told to say *"I don't know."*
 | BM25 index and search (from scratch, `src/retrieval/`) | ✅ done, in production |
 | Search over a question set → JSON | ✅ done (valid for the grader) |
 | Answer generation over a question set → JSON | ✅ done |
-| CLI with Python Fire | ✅ `index`, `search`, `search_dataset`, `answer_dataset` |
+| CLI with Python Fire | ✅ `index`, `search`, `search_dataset`, `answer`, `answer_dataset`, `evaluate` |
 | `answer` (one question) and `evaluate` (recall@k) commands | ✅ done |
-| Bonus 1: semantic embeddings | 🔨 index built, search in progress |
+| Bonus 1: semantic embeddings | ✅ index and search done (`--semantic`), recall measured |
 | Bonus 2–5: hybrid retrieval, incremental indexing, caching, HTTP API | ⬜ not yet |
 
 ## Instructions
@@ -52,11 +52,14 @@ export UV_CACHE_DIR=/sgoinfre/<login>/uv-cache
 # 1. Build the index (BM25 only, a few seconds)
 uv run python -m src index --max_chunk_size 2000
 
-#    ... or BM25 + sentence embeddings for semantic/hybrid search (~2.5 min)
+#    ... or BM25 + sentence embeddings for semantic search (~2.5 min)
 uv run python -m src index --max_chunk_size 2000 --semantic
 
 # 2. Search one question
 uv run python -m src search "How do I load a LoRA adapter?" --k 5
+
+#    ... with semantic search instead of BM25 (needs `index --semantic`)
+uv run python -m src search "How do I load a LoRA adapter?" --k 5 --semantic
 
 # 3. Search a whole question set
 uv run python -m src search_dataset \
@@ -76,7 +79,16 @@ uv run python -m src answer_dataset \
     --save_directory data/output/search_results_and_answer/UnansweredQuestions
 ```
 
-<!-- TODO: add `answer` and `evaluate` examples once implemented -->
+`search_dataset` also takes `--semantic`. To report recall@k without the
+grader, use the project's own `evaluate` command:
+
+```bash
+uv run python -m src evaluate \
+    --student_search_results_path data/output/search_results/UnansweredQuestions/dataset_docs_public.json \
+    --dataset_path data/datasets/AnsweredQuestions/dataset_docs_public.json
+```
+
+<!-- TODO: add an `answer` example -->
 
 ## System architecture
 
@@ -186,12 +198,46 @@ are stored as `embeddings.npy`, in the same row order as the chunk list, next to
 an `embeddings_meta.json` file (model name, dimensions, chunk count,
 normalization, `max_seq_length`).
 
-<!-- TODO: semantic-only search results, then hybrid (e.g. Reciprocal Rank Fusion) -->
+Semantic-only search is selected with `--semantic` on `search` and
+`search_dataset`. Recall on the public question sets (`--k 10`), measured with
+the project's `evaluate` command, which gives exactly the grader's numbers for
+the BM25 results:
+
+| Question set | Retriever | Recall@1 | Recall@3 | Recall@5 | Recall@10 |
+|---|---|---|---|---|---|
+| Documentation | BM25 | 60.0% | 72.0% | **82.0%** | 86.0% |
+| Documentation | Semantic, `max_seq_length` 128 | 44.0% | 61.0% | 69.0% | 72.0% |
+| Documentation | Semantic, `max_seq_length` 256 | 41.0% | 57.0% | 66.0% | 71.0% |
+| Code | BM25 | 48.5% | 73.7% | **84.8%** | 89.9% |
+| Code | Semantic, `max_seq_length` 128 | 25.3% | 40.4% | 43.4% | 51.5% |
+| Code | Semantic, `max_seq_length` 256 | 25.3% | 36.4% | 41.4% | 54.5% |
+
+Semantic search alone stays well below BM25 and below both targets (80% docs,
+50% code), and the gap is much larger on code questions.
+
+- **Truncation is not the main problem.** Chunks are up to 2,000 characters,
+  often more than 128 tokens, so I expected 256 tokens to help. It did not:
+  recall@5 was slightly *higher* at 128 (docs 69.0% vs. 66.0%, code 43.4% vs.
+  41.4%). The differences are only a few questions out of 100, but the longer
+  input clearly does not pay for its extra indexing time.
+- **A general-purpose model** (hypothesis, not yet tested). `all-MiniLM-L6-v2`
+  was trained on English sentences, not code. Code questions name exact
+  identifiers, which BM25 with the split tokenizer matches part by part.
+
+It does find different things, though. For *"How does PagedAttention manage KV
+cache?"*, BM25's top 5 were attention kernel backends (files full of the words
+"paged" and "attention"), while semantic search returned the design document
+`docs/design/paged_attention.md` and the KV cache manager code
+(`vllm/v1/core/kv_cache_utils.py`, `kv_cache_coordinator.py`).
+
+<!-- TODO: count the questions semantic search gets right and BM25 misses, then hybrid (e.g. Reciprocal Rank Fusion) -->
 
 ## Performance analysis
 
-All recall numbers are from the project's official grader (`moulinette`) on the
-public question sets. Measured on a campus machine (4 CPU cores, no GPU).
+All BM25 recall numbers are from the project's official grader (`moulinette`)
+on the public question sets; the semantic-search numbers are from the
+project's own `evaluate` command, which reproduces the grader's BM25 numbers
+exactly. Measured on a campus machine (4 CPU cores, no GPU).
 
 ### Recall
 
@@ -296,8 +342,12 @@ improved form of TF-IDF used by search engines such as tantivy (the library
 this project started with before the ranking was reimplemented from scratch).
 It runs on CPU, needs no model download, and already reached the recall
 targets on its own. Semantic embeddings are added as a bonus to catch
-paraphrased questions that share few words with the source.
-<!-- TODO: update once semantic / hybrid results are in -->
+paraphrased questions that share few words with the source. On the public
+question sets, semantic search alone stayed well below BM25 (docs recall@5
+69.0% vs. 82.0%, code 43.4% vs. 84.8%; see
+[Semantic embeddings](#semantic-embeddings-bonus)), so BM25 stays the main
+retriever.
+<!-- TODO: update once hybrid results are in -->
 
 ### Tokenizer: what I tried, in order
 
@@ -348,7 +398,9 @@ because docs and code chunks are never compared as separate populations.
   Halving the input length halves embedding time and keeps `index` well under
   the 5-minute limit (4 min 35 s → 2 min 35 s). The cost is that tokens after
   the 128th are ignored, so a long chunk is represented by its beginning only;
-  BM25 still sees the whole chunk.
+  BM25 still sees the whole chunk. Measured against 256, recall did not suffer:
+  it was the same or slightly better at 128 (see
+  [Semantic embeddings](#semantic-embeddings-bonus)).
 - **Embeddings are opt-in (`index --semantic`).** Embedding time grows with
   the number of chunks: at `--max_chunk_size 1000` (19,085 chunks) indexing
   with embeddings took 5 min 29 s, over the 5-minute limit, and 500 would be
@@ -360,10 +412,11 @@ because docs and code chunks are never compared as separate populations.
 - **NumPy instead of a vector database.** 12,443 × 384 float32 is about 19 MB,
   so a brute-force dot product is fast enough; FAISS or Chroma would only add
   dependencies.
-- **Metadata next to the vectors.** On load, the chunk count is checked against
-  the chunk list, and queries are embedded with the same model and settings as
-  the index. The vectors are written before the metadata, so a metadata file
-  only exists for a complete index.
+- **Metadata next to the vectors.** On load, the dimensions, the chunk count
+  (against the chunk list) and L2 normalization are checked, and queries are
+  embedded with the same model and settings as the index. A save first deletes
+  the old metadata file and writes the new one last, so an interrupted save
+  leaves no metadata and fails to load, instead of mixing old and new files.
 - **No ONNX backend.** `sentence-transformers[onnx]` needs `transformers < 4.58`,
   while the generation stack uses `transformers >= 5`. The torch backend with a
   shorter `max_seq_length` was fast enough.
@@ -427,8 +480,9 @@ four attempts (see [Tokenizer: what I tried](#tokenizer-what-i-tried-in-order)).
 
 ## Next steps
 
-- `answer` command for a single question, and `evaluate` to report recall@k from the CLI.
-- Semantic search and hybrid retrieval (bonus), with recall compared to BM25 alone.
+- Hybrid retrieval (bonus): combine the BM25 and semantic rankings (e.g.
+  Reciprocal Rank Fusion), after checking how many questions semantic search
+  gets right that BM25 misses.
 - Compare the library chunker (`semantic-text-splitter`) and English stemming
   against the current setup, and report how recall changes.
 - Rerun the from-scratch BM25 with `k1=1.2` to compare with tantivy on equal terms.
@@ -454,11 +508,11 @@ four attempts (see [Tokenizer: what I tried](#tokenizer-what-i-tried-in-order)).
 ### Use of AI
 
 <!-- TODO: check every line against what you actually did, and name the parts -->
-- **Claude (Anthropic)** was used as a tutor and reviewer: explaining concepts
+- **AI** was used as a tutor and reviewer: explaining concepts
   (BM25 and its IDF variants, tokenization, embeddings and normalization,
   `max_seq_length`), reviewing code I wrote, and helping read error messages.
 - AI also wrote throw-away helper scripts that are not part of the submission:
   an edge-case test runner for the CLI and an embedding speed benchmark.
 - <!-- TODO: if a coding agent wrote parts of the code (e.g. the first version of the chunkers), say which parts and how you checked them -->
 - All design choices, experiments and measurements in this README were run and
-  checked by me with the official grader.
+  checked by me with the official grader or the project's `evaluate` command.

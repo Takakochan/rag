@@ -3,6 +3,10 @@ from pathlib import Path
 from pydantic import TypeAdapter
 import numpy as np
 import functools
+<<<<<<< HEAD
+=======
+
+>>>>>>> c4f03d92685baccd589a79cdd28a39e107938c31
 from src.model import Chunk, MinimalSource, EmbeddingMeta
 from src.chunker import chunk_text
 
@@ -22,9 +26,10 @@ def load_model(
 
 
 def embed_texts(model: SentenceTransformer, texts: list[str],
-                normalize: bool = True) -> np.ndarray:
+                normalize: bool = True, show_progress_bar: bool = False) -> np.ndarray:
     """Embedd sentence, L2 normalized"""
-    return model.encode(texts, normalize_embeddings=normalize)
+    return model.encode(texts, normalize_embeddings=normalize,
+                        show_progress_bar=show_progress_bar)
 
 
 def save_embeddings(embeddings: np.ndarray, sources: list[MinimalSource],
@@ -39,6 +44,8 @@ def save_embeddings(embeddings: np.ndarray, sources: list[MinimalSource],
             f"count mismatch: {embeddings.shape[0]} embeddings, "
             f"{len(sources)} sources, meta says {meta.n_chunks}"
         )
+    # Remove meta first: an interrupted save then fails to load
+    Path(index_dir, _META_FILE).unlink(missing_ok=True)
     Path(index_dir).mkdir(parents=True, exist_ok=True)
     np.save(Path(index_dir, _EMBEDDINGS), embeddings)
     Path(index_dir, _CHUNKS_FILE).write_bytes(
@@ -49,6 +56,19 @@ def save_embeddings(embeddings: np.ndarray, sources: list[MinimalSource],
 def load_embeddings(
         semantic_dir: str,
         ) -> tuple[np.ndarray, list[MinimalSource], EmbeddingMeta]:
+    """Load embeddings
+
+    Args:
+        semantic_dir (str): _description_
+
+    Raises:
+        FileNotFoundError: _description_
+        ValueError: _description_
+        ValueError: _description_
+
+    Returns:
+        tuple[np.ndarray, list[MinimalSource], EmbeddingMeta]: _description_
+    """
     meta_path = Path(semantic_dir, _META_FILE)
     if not meta_path.exists():
         raise FileNotFoundError("no embedding index: run `index --semantic` first")
@@ -57,12 +77,15 @@ def load_embeddings(
     sources = _SOURCES.validate_json(Path(semantic_dir, _CHUNKS_FILE).read_bytes())
     if embeddings.ndim != 2 or embeddings.shape[1] != meta.n_dimensions:
         raise ValueError(f"unexpected embeddings shape {embeddings.shape}")
+    if not meta.l2_normalize:
+        raise ValueError("Embeddings are not L2-normalised:"
+                         " run 'index --semantic' again ")
     if not (embeddings.shape[0] == len(sources) == meta.n_chunks):
         raise ValueError("embedding files do not match: "
                          "run `index --semantic` again")
     return embeddings, sources, meta
 
-    
+
 def build_index(
         chunks: list[Chunk], texts: dict[str, str], index_dir: str,
         model_name: str = "all-MiniLM-L6-v2") -> None:
@@ -76,18 +99,19 @@ def build_index(
     """
     model = load_model(model_name)
     text_list: list[str] = []
-    source: list[MinimalSource] = []
+    sources: list[MinimalSource] = []
     for c in chunks:
         text = chunk_text(c, texts)
         text_list.append(text)
-        source.append(
+        sources.append(
             MinimalSource(file_path=c.file_path,
                           first_character_index=c.first_char_index,
                           last_character_index=c.last_char_index,
                           ))
-    embedded_texts = embed_texts(model, text_list)
+    embedded_texts = embed_texts(model, text_list, show_progress_bar=True)
     meta = build_meta(model, model_name, embedded_texts)
-    save_embeddings(embedded_texts, source, meta, index_dir)
+    save_embeddings(embedded_texts, sources, meta, index_dir)
+    _semantic_index.cache_clear()
 
 
 def remove_semantic_index(semantic_dir: str,) -> None:
@@ -95,6 +119,7 @@ def remove_semantic_index(semantic_dir: str,) -> None:
     """
     for name in (_EMBEDDINGS, _META_FILE, _CHUNKS_FILE):
         Path(semantic_dir, name).unlink(missing_ok=True)
+    _semantic_index.cache_clear()
 
 
 def build_meta(
@@ -137,26 +162,29 @@ def _cosine_scores(E: np.ndarray, q: np.ndarray) -> np.ndarray:
 
 
 @functools.lru_cache(maxsize=1)
-def _semantic_index(semantic_dir: str):
+def _semantic_index(
+    semantic_dir: str
+) -> tuple[np.ndarray, list[MinimalSource], SentenceTransformer]:
     embeddings, sources, meta = load_embeddings(semantic_dir)
     model = load_model(meta.model_name, meta.max_seq_length)
     return embeddings, sources, model
 
 
 def semantic_search(query: str, k: int,
-                    semantic_dir: str) -> list[MinimalSource]:
+                    semantic_dir: Path) -> list[MinimalSource]:
     """Return the k chunks most similar to the query."""
-
-    semantic_index = _semantic_index(semantic_dir)
-    # ① 埋め込み・出典・モデルを用意する（4の関数から）
-    query = _embed_query(query)
-    # ② 質問をベクトルにする（embed_query）
-    # ③ 全チャンクとの類似度を出す（cosine_scores）
-    index_dict: dict[float: tuple]
-
-    index_dict[semantic_index] = _cosine_scores(semantic_index[0], query)
-    # ④ スコアの高い順に k 個の行番号を取る
-    
-    # ⑤ その行番号の sources を返す
-
+    if k <= 0:
+        return []
+    # 埋め込み・出典・モデルを用意する（4の関数から）
+    embeddings, sources, model = _semantic_index(semantic_dir)
+    # 質問をベクトルにする（embed_query）
+    query_v = _embed_query(model, query)
+    # 全チャンクとの類似度を出す（cosine_scores）
+    scores = _cosine_scores(embeddings, query_v)
+    # スコアの高い順に k 個の行番号を取る
+    k = min(k, len(scores))
+    top = np.argpartition(-scores, k - 1)[:k]
+    top = top[np.argsort(-scores[top])]
+    # その行番号の sources を返す
+    return [sources[i] for i in top]
 
