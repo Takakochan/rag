@@ -1,6 +1,6 @@
 import sys
-
 import fire
+import uvicorn
 from pydantic import ValidationError
 
 from src import pipeline
@@ -81,6 +81,11 @@ class RAG:
         results = evaluate(student_search_results_path, dataset_path)
         for k, recall in results.items():
             print(f"Recall@{k}: {recall:.3f} ({recall:.1%})")
+
+    def serve(self, host: str = "127.0.0.1", port: int = 8000) -> None:
+        """start local HTTP API"""
+        print(f"http://{host}:{port}/docs")
+        uvicorn.run("src.api:app", host=host, port=port)
 
 
 def _check_k(k: int) -> None:
