@@ -70,7 +70,8 @@ def load_embeddings(
     meta_path = Path(semantic_dir, _META_FILE)
     if not meta_path.exists():
         raise FileNotFoundError(
-            "no embedding index: run `index --semantic` first"
+            "no embedding index: run "
+            "`uv run python -m src index --semantic` first"
             )
     meta = EmbeddingMeta.model_validate_json(meta_path.read_text())
     embeddings = np.load(Path(semantic_dir, _EMBEDDINGS), mmap_mode="r")

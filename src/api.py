@@ -15,12 +15,14 @@ def root() -> RedirectResponse:
 
 @app.get("/search")
 def search(query: str, k: int = 10, mode: str = "bm25") -> list:
-    return pipeline.retrieve_sources(query, k, INDEX_DIR, mode=mode)
-
+    try:
+        return pipeline.retrieve_sources(query, k, INDEX_DIR, mode=mode)
+    except FileNotFoundError as e:
+        raise HTTPException(status_code=404, detail=str(e))
 
 @app.post("/answer")
-def answer(query: str, k: int) -> MinimalAnswer:
+def answer(query: str, k: int = 10) -> MinimalAnswer:
     try:
         return pipeline.answer(query, k, INDEX_DIR)
-    except ValueError:
-        raise HTTPException(status_code=400, detail=" ")
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
