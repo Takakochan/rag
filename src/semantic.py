@@ -4,9 +4,13 @@ from pydantic import TypeAdapter
 import numpy as np
 import functools
 <<<<<<< HEAD
+<<<<<<< HEAD
 =======
 
 >>>>>>> c4f03d92685baccd589a79cdd28a39e107938c31
+=======
+
+>>>>>>> d11abee835a6fa7c4137b473ae38106e66af4a20
 from src.model import Chunk, MinimalSource, EmbeddingMeta
 from src.chunker import chunk_text
 
@@ -26,14 +30,19 @@ def load_model(
 
 
 def embed_texts(model: SentenceTransformer, texts: list[str],
+<<<<<<< HEAD
                 normalize: bool = True, show_progress_bar: bool = False) -> np.ndarray:
+=======
+                normalize: bool = True, show_progress_bar: bool = False
+                ) -> np.ndarray:
+>>>>>>> d11abee835a6fa7c4137b473ae38106e66af4a20
     """Embedd sentence, L2 normalized"""
     return model.encode(texts, normalize_embeddings=normalize,
                         show_progress_bar=show_progress_bar)
 
 
 def save_embeddings(embeddings: np.ndarray, sources: list[MinimalSource],
-                    meta: EmbeddingMeta, index_dir: str) -> None:
+                    meta: EmbeddingMeta, index_dir: str | Path) -> None:
     """Save embeddings, chunk locations and metadata (metadata last)."""
     if embeddings.ndim != 2:
         raise ValueError(
@@ -71,10 +80,21 @@ def load_embeddings(
     """
     meta_path = Path(semantic_dir, _META_FILE)
     if not meta_path.exists():
+<<<<<<< HEAD
         raise FileNotFoundError("no embedding index: run `index --semantic` first")
     meta = EmbeddingMeta.model_validate_json(meta_path.read_text())
     embeddings = np.load(Path(semantic_dir, _EMBEDDINGS), mmap_mode="r")
     sources = _SOURCES.validate_json(Path(semantic_dir, _CHUNKS_FILE).read_bytes())
+=======
+        raise FileNotFoundError(
+            "no embedding index: run `index --semantic` first"
+            )
+    meta = EmbeddingMeta.model_validate_json(meta_path.read_text())
+    embeddings = np.load(Path(semantic_dir, _EMBEDDINGS), mmap_mode="r")
+    sources = _SOURCES.validate_json(
+        Path(semantic_dir, _CHUNKS_FILE).read_bytes()
+        )
+>>>>>>> d11abee835a6fa7c4137b473ae38106e66af4a20
     if embeddings.ndim != 2 or embeddings.shape[1] != meta.n_dimensions:
         raise ValueError(f"unexpected embeddings shape {embeddings.shape}")
     if not meta.l2_normalize:
@@ -87,7 +107,7 @@ def load_embeddings(
 
 
 def build_index(
-        chunks: list[Chunk], texts: dict[str, str], index_dir: str,
+        chunks: list[Chunk], texts: dict[str, str], index_dir: Path,
         model_name: str = "all-MiniLM-L6-v2") -> None:
     """load_model → テキストのリストを作る → embed_texts →
     EmbeddingMeta を作る → save_embeddings
@@ -114,7 +134,7 @@ def build_index(
     _semantic_index.cache_clear()
 
 
-def remove_semantic_index(semantic_dir: str,) -> None:
+def remove_semantic_index(semantic_dir: Path) -> None:
     """Delete the embedding files so that no stale embeddings are left behind.
     """
     for name in (_EMBEDDINGS, _META_FILE, _CHUNKS_FILE):
@@ -133,12 +153,15 @@ def build_meta(
     読み込み時に「チャンク数が chunks.json と一致するか」を確認すれば、
     index だけ作り直してベクトルが古いまま、というずれを検出できます。
     これは後のキャッシュや差分更新（ボーナス3と4）でも役に立ちます。"""
+    max_len = model.max_seq_length
+    if not isinstance(max_len, int):
+        raise ValueError("model.max_seq_length is not an int")
     meta = EmbeddingMeta(
         model_name=model_name,
         n_dimensions=embeddings.shape[1],
         n_chunks=embeddings.shape[0],
         l2_normalize=normalize,
-        max_seq_length=model.max_seq_length
+        max_seq_length=max_len
         )
     return meta
 
@@ -147,6 +170,14 @@ def _embed_query(model: SentenceTransformer, query: str,
     """Embed one query into a (dim,) vector."""
     return embed_texts(model, [query], normalize)[0]
 
+<<<<<<< HEAD
+=======
+def _embed_query(model: SentenceTransformer, query: str,
+                 normalize: bool = True) -> np.ndarray:
+    """Embed one query into a (dim,) vector."""
+    return np.ndarray(embed_texts(model, [query], normalize)[0])
+
+>>>>>>> d11abee835a6fa7c4137b473ae38106e66af4a20
 
 def _cosine_scores(E: np.ndarray, q: np.ndarray) -> np.ndarray:
     """Similarity. E and q need to be L2 normalized
@@ -158,7 +189,11 @@ def _cosine_scores(E: np.ndarray, q: np.ndarray) -> np.ndarray:
     Returns:
         np.ndarray: Similarity
     """
+<<<<<<< HEAD
     return E @ q
+=======
+    return np.ndarray(E @ q)
+>>>>>>> d11abee835a6fa7c4137b473ae38106e66af4a20
 
 
 @functools.lru_cache(maxsize=1)
@@ -187,4 +222,7 @@ def semantic_search(query: str, k: int,
     top = top[np.argsort(-scores[top])]
     # その行番号の sources を返す
     return [sources[i] for i in top]
+<<<<<<< HEAD
 
+=======
+>>>>>>> d11abee835a6fa7c4137b473ae38106e66af4a20

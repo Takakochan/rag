@@ -15,11 +15,16 @@ from src.model import (
 from src.generator import generate_answer
 from src.semantic import remove_semantic_index, semantic_search
 from src.semantic import build_index as build_semantic_index
+<<<<<<< HEAD
 from src.config import SEMANTIC_DIR
+=======
+from src.hybrid import rrf_fusion
+>>>>>>> d11abee835a6fa7c4137b473ae38106e66af4a20
 
 
 def retrieve_sources(
         query: str, k: int, index_dir: str,
+<<<<<<< HEAD
         semantic: bool = False
     ) -> list[MinimalSource]:
     """Return the top-k chunk locations for a query."""
@@ -28,6 +33,33 @@ def retrieve_sources(
     return [MinimalSource(file_path=f, first_character_index=s,
                           last_character_index=e)
             for f, s, e in search(query, k, index_dir)]
+=======
+        mode: str = "bm25"
+) -> list[MinimalSource]:
+    """Return the top-k chunk locations for a query."""
+    if not query.strip():
+        return []
+    if mode == "bm25":
+        return _bm25_sources(query, k, index_dir)
+    if mode == "semantic":
+        return semantic_search(query, k, SEMANTIC_DIR)
+    if mode == "hybrid":
+        return rrf_fusion(
+            [_bm25_sources(query, k, index_dir),
+             semantic_search(query, k, SEMANTIC_DIR)], k)
+    raise ValueError(
+        f"No such a mode name {mode!r}: use bm25, semantic, hybrid"
+        )
+
+
+def _bm25_sources(
+        query: str, k: int, index_dir: str
+        ) -> list[MinimalSource]:
+    return [MinimalSource(
+        file_path=f, first_character_index=s, last_character_index=e
+        )
+        for f, s, e in search(query, k, index_dir)]
+>>>>>>> d11abee835a6fa7c4137b473ae38106e66af4a20
 
 
 def index(max_chunk_size: int = 2000,
@@ -54,7 +86,11 @@ def index(max_chunk_size: int = 2000,
 
 def search_dataset(dataset_path: str, k: int, save_directory: str,
                    index_dir: str = "data/processed/tantivy",
+<<<<<<< HEAD
                    semantic: bool = False) -> None:
+=======
+                   mode: str = "bm25") -> None:
+>>>>>>> d11abee835a6fa7c4137b473ae38106e66af4a20
     """_summary_
         Sellect chunks which are most likely applopriate to generate answer
     Args:
@@ -68,7 +104,11 @@ def search_dataset(dataset_path: str, k: int, save_directory: str,
     dataset = RagDataset.model_validate_json(Path(dataset_path).read_text())
     results = []
     for q in dataset.rag_questions:
+<<<<<<< HEAD
         sources = retrieve_sources(q.question, k, index_dir, semantic)
+=======
+        sources = retrieve_sources(q.question, k, index_dir, mode)
+>>>>>>> d11abee835a6fa7c4137b473ae38106e66af4a20
         results.append(MinimalSearchResults(
             question_id=q.question_id, question=q.question,
             retrieved_sources=sources))
@@ -79,7 +119,9 @@ def search_dataset(dataset_path: str, k: int, save_directory: str,
     print(f"Saved {len(results)} results to {out}")
 
 
-def answer_dataset(student_search_results_path, save_directory) -> None:
+def answer_dataset(
+        student_search_results_path: str, save_directory: str
+        ) -> None:
     """_summary_
         Let LLm generate answer from StudentSearchedResults
         Reasd StudentSearchResults
@@ -122,6 +164,8 @@ def answer_dataset(student_search_results_path, save_directory) -> None:
 # search_dataset とほぼ同じ形なので、それを見ながら書けます
 # __main__.py の answer_dataset メソッドで、print("not implemented yet") の代わりに
 # pipeline.answer_dataset(...) を呼ぶ
+
+
 def answer(query: str, k: int, index_dir: str) -> MinimalAnswer:
     """Retrieve context for one question and generate an answer."""
     sources = retrieve_sources(query, k, index_dir)

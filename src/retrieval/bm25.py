@@ -18,7 +18,9 @@ _SOURCES_FILE = "sources.json"
 _WEIGHTS_FILE = "weights.json"
 
 
-def save_chunks(sources: str, weights: str, index_dir: str) -> None:
+def save_chunks(sources: list[dict[str, object]],
+                weights: list[dict[str, float]],
+                index_dir: str | Path) -> None:
     Path(index_dir).mkdir(parents=True, exist_ok=True)
     Path(index_dir, _SOURCES_FILE).write_text(json.dumps(sources))
     Path(index_dir, _WEIGHTS_FILE).write_text(json.dumps(weights))
