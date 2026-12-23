@@ -3,15 +3,16 @@ from pathlib import Path
 from pydantic import TypeAdapter
 import numpy as np
 import functools
+import hashlib
 
-from src.model import Chunk, MinimalSource, EmbeddingMeta
+from src.model import Chunk, MinimalSource, EmbeddingMeta, FileManifest
 from src.chunker import chunk_text
 
 
 _EMBEDDINGS = "embeddings.npy"  # ベクトル本体 (12443, 384)	np.save(path, embeddings)
 _META_FILE = "embeddings_meta.json"  # EmbeddingMeta の中身
 _CHUNKS_FILE = "chunks.json"
-
+_MANIFEST_FILE = "manifest.json"
 _SOURCES = TypeAdapter(list[MinimalSource])
 
 
@@ -70,7 +71,7 @@ def load_embeddings(
     meta_path = Path(semantic_dir, _META_FILE)
     if not meta_path.exists():
         raise FileNotFoundError(
-            "no embedding index: run "
+            "no embedding index: run " 
             "`uv run python -m src index --semantic` first"
             )
     meta = EmbeddingMeta.model_validate_json(meta_path.read_text())
@@ -103,7 +104,15 @@ def build_index(
     model = load_model(model_name)
     text_list: list[str] = []
     sources: list[MinimalSource] = []
+    current_hashes = _file_hashes(texts)
+    old_manifest = _file_load(index_dir)
+    unchanged = {
+        path for path, h in current_hashes.items()
+        if old_manifest.file_hashes.get(path) == h
+        }
     for c in chunks:
+        if c.file_path in unchanged:
+            continue
         text = chunk_text(c, texts)
         text_list.append(text)
         sources.append(
@@ -111,9 +120,29 @@ def build_index(
                           first_character_index=c.first_char_index,
                           last_character_index=c.last_char_index,
                           ))
-    embedded_texts = embed_texts(model, text_list, show_progress_bar=True)
+    try:
+        old_embeddings, old_sources, _ = load_embeddings(index_dir)
+    except FileNotFoundError:
+        old_embeddings, old_sources = np.empty(
+            (0, model.get_sentence_embedding_dimension())), []
+    mask = [old.file_path in unchanged for old in old_sources]
+    # mask make something like [True, False, False]
+    reused_sources = [
+        souce for souce, keep in zip(old_sources, mask) if keep
+        ]
+    reused_embeddings = old_embeddings[mask]
+
+    if not text_list:
+        embedded_texts = reused_embeddings
+    else:
+        embedded_texts = np.concatenate(
+            [embed_texts(model, text_list, show_progress_bar=True),
+             reused_embeddings]
+            )
     meta = build_meta(model, model_name, embedded_texts)
+    sources = sources + reused_sources
     save_embeddings(embedded_texts, sources, meta, index_dir)
+    _save_manifest(index_dir, current_hashes)
     _semantic_index.cache_clear()
 
 
@@ -194,3 +223,23 @@ def semantic_search(query: str, k: int,
     top = top[np.argsort(-scores[top])]
     # その行番号の sources を返す
     return [sources[i] for i in top]
+
+
+def _save_manifest(semantic_dir: Path, hashes: dict[str, str]) -> None:
+    Path(semantic_dir, _MANIFEST_FILE).write_text(
+        FileManifest(file_hashes=hashes).model_dump_json(indent=2)
+    )
+
+
+def _file_hashes(texts: dict[str, str]) -> dict[str, str]:
+    """
+    hash per file, used to detect changed files"""
+    return {path: hashlib.sha256(text.encode()).hexdigest()
+            for path, text in texts.items()}
+
+
+def _file_load(semantic_dir: Path) -> FileManifest:
+    path = Path(semantic_dir, _MANIFEST_FILE)
+    if not path.exists():
+        return FileManifest(file_hashes={})
+    return FileManifest.model_validate_json(path.read_text())

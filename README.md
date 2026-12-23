@@ -26,7 +26,8 @@ model is told to say *"I don't know."*
 | Bonus 1: semantic embeddings | ✅ index and search done (`--semantic`), recall measured |
 | Bonus 2: hybrid retrieval | ✅ RRF (`--mode=hybrid`), recall measured |
 | Bonus 5: local HTTP API | ✅ `search`/`answer` over FastAPI (`serve`) |
-| Bonus 3–4: incremental indexing, caching | ⬜ not yet |
+| Bonus 3: incremental indexing | ✅ content-hash cache, reuses unchanged embeddings |
+| Bonus 4: caching | ⬜ not yet |
 
 ## Instructions
 
@@ -307,6 +308,27 @@ with a JSON `detail` message instead of a raw `500`.
 curl "http://127.0.0.1:8000/search?query=How+do+I+load+a+LoRA+adapter?&k=5"
 curl -X POST "http://127.0.0.1:8000/answer?query=How+do+I+load+a+LoRA+adapter?"
 ```
+
+### Incremental indexing (bonus)
+
+`index --semantic` keeps a content-hash manifest
+(`data/processed/semantic/manifest.json`) mapping each file path to a SHA-256
+hash of its contents. On each run:
+
+- files whose hash is unchanged **reuse** their stored embedding rows instead
+  of being re-embedded
+- only new or changed files go through the (slow) embedding model
+
+This targets the embedding step specifically, since it is by far the
+dominant cost of `--semantic` (the BM25/lexical index is rebuilt fully every
+time, as it only takes a couple of seconds for the whole corpus). Measured on
+the full vLLM corpus (976 files, 12,443 chunks):
+
+| Run | Time | Notes |
+|---|---|---|
+| First run | ~181s | every file embedded |
+| No changes | ~8s | 0 files re-embedded, all reused |
+| 1 file changed | ~9s | only that file re-embedded |
 
 ## Performance analysis
 
@@ -598,3 +620,4 @@ four attempts (see [Tokenizer: what I tried](#tokenizer-what-i-tried-in-order)).
 - <!-- TODO: if a coding agent wrote parts of the code (e.g. the first version of the chunkers), say which parts and how you checked them -->
 - All design choices, experiments and measurements in this README were run and
   checked by me with the official grader or the project's `evaluate` command.
+

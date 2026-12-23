@@ -77,3 +77,6 @@ class EmbeddingMeta(BaseModel):
     n_chunks: int = Field(gt=0)
     l2_normalize: bool
     max_seq_length: int
+
+class FileManifest(BaseModel):
+    file_hashes: dict[str, str]
