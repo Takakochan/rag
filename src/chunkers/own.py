@@ -74,7 +74,7 @@ def _to_chunks(
             if text[s:e].strip():
                 chunks.append(Chunk(
                     file_path=file_path, first_char_index=s, last_char_index=e,
-                    kind=ChunkKind.DOCS, title=title,
+                    kind=ChunkKind.from_path(file_path), title=title,
                 ))
     return chunks
 

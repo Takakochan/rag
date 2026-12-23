@@ -25,7 +25,8 @@ model is told to say *"I don't know."*
 | `answer` (one question) and `evaluate` (recall@k) commands | ✅ done |
 | Bonus 1: semantic embeddings | ✅ index and search done (`--semantic`), recall measured |
 | Bonus 2: hybrid retrieval | ✅ RRF (`--mode=hybrid`), recall measured |
-| Bonus 3–5: incremental indexing, caching, HTTP API | ⬜ not yet |
+| Bonus 5: local HTTP API | ✅ `search`/`answer` over FastAPI (`serve`) |
+| Bonus 3–4: incremental indexing, caching | ⬜ not yet |
 
 ## Instructions
 
@@ -282,6 +283,30 @@ problem that broke score-based routing in
   retriever contributes only its top k.
 
 BM25 alone therefore stays the default, and hybrid search is opt-in.
+
+### Local HTTP API (bonus)
+
+`src/api.py` exposes the same `search` and `answer` operations as the CLI
+over HTTP, with [FastAPI](https://fastapi.tiangolo.com/):
+
+```bash
+uv run python -m src serve           # http://127.0.0.1:8000, override with --host/--port
+```
+
+| Endpoint | Method | Query params | Returns |
+|---|---|---|---|
+| `/` | GET | — | redirects to `/docs` |
+| `/search` | GET | `query`, `k` (default 10), `mode` (`bm25`/`semantic`/`hybrid`) | list of sources |
+| `/answer` | POST | `query`, `k` (default 10) | answer + sources |
+
+`/docs` serves an interactive Swagger UI to try both endpoints from the
+browser. An invalid `mode` or a missing semantic index returns a `400`/`404`
+with a JSON `detail` message instead of a raw `500`.
+
+```bash
+curl "http://127.0.0.1:8000/search?query=How+do+I+load+a+LoRA+adapter?&k=5"
+curl -X POST "http://127.0.0.1:8000/answer?query=How+do+I+load+a+LoRA+adapter?"
+```
 
 ## Performance analysis
 

@@ -6,7 +6,6 @@ from pydantic import ValidationError
 from src import pipeline
 from src.config import DEFAULT_MAX_CHUNK_SIZE
 from src.evaluate import evaluate
-from src.semantic import semantic_search
 
 
 INDEX_DIR = "data/processed/tantivy"
