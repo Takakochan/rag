@@ -3,14 +3,7 @@ from pathlib import Path
 from pydantic import TypeAdapter
 import numpy as np
 import functools
-<<<<<<< HEAD
-<<<<<<< HEAD
-=======
 
->>>>>>> c4f03d92685baccd589a79cdd28a39e107938c31
-=======
-
->>>>>>> d11abee835a6fa7c4137b473ae38106e66af4a20
 from src.model import Chunk, MinimalSource, EmbeddingMeta
 from src.chunker import chunk_text
 
@@ -30,12 +23,8 @@ def load_model(
 
 
 def embed_texts(model: SentenceTransformer, texts: list[str],
-<<<<<<< HEAD
-                normalize: bool = True, show_progress_bar: bool = False) -> np.ndarray:
-=======
                 normalize: bool = True, show_progress_bar: bool = False
                 ) -> np.ndarray:
->>>>>>> d11abee835a6fa7c4137b473ae38106e66af4a20
     """Embedd sentence, L2 normalized"""
     return model.encode(texts, normalize_embeddings=normalize,
                         show_progress_bar=show_progress_bar)
@@ -80,12 +69,6 @@ def load_embeddings(
     """
     meta_path = Path(semantic_dir, _META_FILE)
     if not meta_path.exists():
-<<<<<<< HEAD
-        raise FileNotFoundError("no embedding index: run `index --semantic` first")
-    meta = EmbeddingMeta.model_validate_json(meta_path.read_text())
-    embeddings = np.load(Path(semantic_dir, _EMBEDDINGS), mmap_mode="r")
-    sources = _SOURCES.validate_json(Path(semantic_dir, _CHUNKS_FILE).read_bytes())
-=======
         raise FileNotFoundError(
             "no embedding index: run `index --semantic` first"
             )
@@ -94,7 +77,6 @@ def load_embeddings(
     sources = _SOURCES.validate_json(
         Path(semantic_dir, _CHUNKS_FILE).read_bytes()
         )
->>>>>>> d11abee835a6fa7c4137b473ae38106e66af4a20
     if embeddings.ndim != 2 or embeddings.shape[1] != meta.n_dimensions:
         raise ValueError(f"unexpected embeddings shape {embeddings.shape}")
     if not meta.l2_normalize:
@@ -165,19 +147,12 @@ def build_meta(
         )
     return meta
 
-def _embed_query(model: SentenceTransformer, query: str,
-                normalize: bool = True) -> np.ndarray:
-    """Embed one query into a (dim,) vector."""
-    return embed_texts(model, [query], normalize)[0]
 
-<<<<<<< HEAD
-=======
 def _embed_query(model: SentenceTransformer, query: str,
                  normalize: bool = True) -> np.ndarray:
     """Embed one query into a (dim,) vector."""
-    return np.ndarray(embed_texts(model, [query], normalize)[0])
+    return embed_texts(model, [query], normalize)[0]
 
->>>>>>> d11abee835a6fa7c4137b473ae38106e66af4a20
 
 def _cosine_scores(E: np.ndarray, q: np.ndarray) -> np.ndarray:
     """Similarity. E and q need to be L2 normalized
@@ -189,11 +164,7 @@ def _cosine_scores(E: np.ndarray, q: np.ndarray) -> np.ndarray:
     Returns:
         np.ndarray: Similarity
     """
-<<<<<<< HEAD
     return E @ q
-=======
-    return np.ndarray(E @ q)
->>>>>>> d11abee835a6fa7c4137b473ae38106e66af4a20
 
 
 @functools.lru_cache(maxsize=1)
@@ -222,7 +193,3 @@ def semantic_search(query: str, k: int,
     top = top[np.argsort(-scores[top])]
     # その行番号の sources を返す
     return [sources[i] for i in top]
-<<<<<<< HEAD
-
-=======
->>>>>>> d11abee835a6fa7c4137b473ae38106e66af4a20

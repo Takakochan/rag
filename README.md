@@ -24,12 +24,8 @@ model is told to say *"I don't know."*
 | CLI with Python Fire | ✅ `index`, `search`, `search_dataset`, `answer`, `answer_dataset`, `evaluate` |
 | `answer` (one question) and `evaluate` (recall@k) commands | ✅ done |
 | Bonus 1: semantic embeddings | ✅ index and search done (`--semantic`), recall measured |
-<<<<<<< HEAD
-| Bonus 2–5: hybrid retrieval, incremental indexing, caching, HTTP API | ⬜ not yet |
-=======
 | Bonus 2: hybrid retrieval | ✅ RRF (`--mode=hybrid`), recall measured |
 | Bonus 3–5: incremental indexing, caching, HTTP API | ⬜ not yet |
->>>>>>> d11abee835a6fa7c4137b473ae38106e66af4a20
 
 ## Instructions
 
@@ -63,14 +59,9 @@ uv run python -m src index --max_chunk_size 2000 --semantic
 # 2. Search one question
 uv run python -m src search "How do I load a LoRA adapter?" --k 5
 
-<<<<<<< HEAD
-#    ... with semantic search instead of BM25 (needs `index --semantic`)
-uv run python -m src search "How do I load a LoRA adapter?" --k 5 --semantic
-=======
 #    ... with semantic or hybrid search instead of BM25 (needs `index --semantic`)
 uv run python -m src search "How do I load a LoRA adapter?" --k 5 --mode=semantic
 uv run python -m src search "How do I load a LoRA adapter?" --k 5 --mode=hybrid
->>>>>>> d11abee835a6fa7c4137b473ae38106e66af4a20
 
 # 3. Search a whole question set
 uv run python -m src search_dataset \
@@ -90,14 +81,9 @@ uv run python -m src answer_dataset \
     --save_directory data/output/search_results_and_answer/UnansweredQuestions
 ```
 
-<<<<<<< HEAD
-`search_dataset` also takes `--semantic`. To report recall@k without the
-grader, use the project's own `evaluate` command:
-=======
 `search` and `search_dataset` take `--mode=bm25` (the default),
 `--mode=semantic` or `--mode=hybrid`. To report recall@k without the grader,
 use the project's own `evaluate` command:
->>>>>>> d11abee835a6fa7c4137b473ae38106e66af4a20
 
 ```bash
 uv run python -m src evaluate \
@@ -216,11 +202,7 @@ are stored as `embeddings.npy`, in the same row order as the chunk list, next to
 an `embeddings_meta.json` file (model name, dimensions, chunk count,
 normalization, `max_seq_length`).
 
-<<<<<<< HEAD
-Semantic-only search is selected with `--semantic` on `search` and
-=======
 Semantic-only search is selected with `--mode=semantic` on `search` and
->>>>>>> d11abee835a6fa7c4137b473ae38106e66af4a20
 `search_dataset`. Recall on the public question sets (`--k 10`), measured with
 the project's `evaluate` command, which gives exactly the grader's numbers for
 the BM25 results:
@@ -252,9 +234,6 @@ cache?"*, BM25's top 5 were attention kernel backends (files full of the words
 `docs/design/paged_attention.md` and the KV cache manager code
 (`vllm/v1/core/kv_cache_utils.py`, `kv_cache_coordinator.py`).
 
-<<<<<<< HEAD
-<!-- TODO: count the questions semantic search gets right and BM25 misses, then hybrid (e.g. Reciprocal Rank Fusion) -->
-=======
 ### Hybrid retrieval (bonus)
 
 `--mode=hybrid` combines BM25 and semantic search with Reciprocal Rank Fusion
@@ -303,7 +282,6 @@ problem that broke score-based routing in
   retriever contributes only its top k.
 
 BM25 alone therefore stays the default, and hybrid search is opt-in.
->>>>>>> d11abee835a6fa7c4137b473ae38106e66af4a20
 
 ## Performance analysis
 
@@ -420,14 +398,9 @@ paraphrased questions that share few words with the source. On the public
 question sets, semantic search alone stayed well below BM25 (docs recall@5
 69.0% vs. 82.0%, code 43.4% vs. 84.8%; see
 [Semantic embeddings](#semantic-embeddings-bonus)), so BM25 stays the main
-<<<<<<< HEAD
-retriever.
-<!-- TODO: update once hybrid results are in -->
-=======
 retriever. Fusing the two with RRF helped documentation questions slightly but
 cost 9 points of code recall@5 (see [Hybrid retrieval](#hybrid-retrieval-bonus)),
 so BM25 alone stays the default.
->>>>>>> d11abee835a6fa7c4137b473ae38106e66af4a20
 
 ### Tokenizer: what I tried, in order
 
@@ -560,15 +533,9 @@ four attempts (see [Tokenizer: what I tried](#tokenizer-what-i-tried-in-order)).
 
 ## Next steps
 
-<<<<<<< HEAD
-- Hybrid retrieval (bonus): combine the BM25 and semantic rankings (e.g.
-  Reciprocal Rank Fusion), after checking how many questions semantic search
-  gets right that BM25 misses.
-=======
 - Weighted RRF (a smaller weight for the semantic list), to see whether the
   drop on code questions can be reduced without tuning to the public question
   sets.
->>>>>>> d11abee835a6fa7c4137b473ae38106e66af4a20
 - Compare the library chunker (`semantic-text-splitter`) and English stemming
   against the current setup, and report how recall changes.
 - Rerun the from-scratch BM25 with `k1=1.2` to compare with tantivy on equal terms.
